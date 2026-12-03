@@ -13,7 +13,12 @@ import (
 )
 
 func RunMask(args []string, stdout, stderr io.Writer) error {
-	fs := flag.NewFlagSet("id-utils identity mask", flag.ContinueOnError)
+	return runMask(args, stdout, stderr, "id-utils mask")
+}
+
+func runMask(args []string, stdout, stderr io.Writer, name string) error {
+	fs := flag.NewFlagSet(name, flag.ContinueOnError)
+	commandHelp(fs, name, "--id A123456789")
 	var diagnostics bytes.Buffer
 	fs.SetOutput(&diagnostics)
 	id := fs.String("id", "", "需要遮罩的完整字號")
@@ -27,7 +32,7 @@ func RunMask(args []string, stdout, stderr io.Writer) error {
 			}
 			return err
 		}
-		return fmt.Errorf("參數錯誤，請使用 -help 查看用法")
+		return fmt.Errorf("參數錯誤，請執行：%s --help", name)
 	}
 	// Positional arguments may contain raw IDs; do not echo them in errors.
 	if fs.NArg() != 0 {

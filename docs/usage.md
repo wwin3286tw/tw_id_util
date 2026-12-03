@@ -1,52 +1,70 @@
 # 使用說明
 
-以下範例使用 `./bin/idu`，也可換成 `./bin/id-utils` 或 `go run ./cmd/id-utils`。目前 identity 群組處理台灣國民身分證字號。
+以下範例使用 `./bin/idu`，也可換成 `./bin/id-utils` 或 `go run ./cmd/id-utils`。目前所有命令均處理台灣國民身分證字號，直接在根層級使用。
 
 ## 建置與安裝
 
 需要 Go 1.22 以上。Linux／macOS 執行 `make build`，會產生 `bin/id-utils` 和指向它的相對符號連結 `bin/idu`。
 
-若要放入個人的 PATH，可自行執行：
+### 建置與安裝的差別
+
+- `make`／`make build`：只建置至專案 bin/，立即使用 `./bin/idu --help`。
+- `make install`：建置並安裝 id-utils 與 idu 連結，預設目的地為 `~/.local/bin`。
 
 ```bash
-mkdir -p "$HOME/.local/bin"
-install -m 755 bin/id-utils "$HOME/.local/bin/id-utils"
-ln -sfn id-utils "$HOME/.local/bin/idu"
+make install
+# 若安裝訊息提示目錄尚未位於 PATH，請在目前 shell 執行：
+export PATH="$HOME/.local/bin:$PATH"
+idu --help
 ```
 
-請確認 `$HOME/.local/bin` 已在 PATH 中。此連結是執行檔的短名稱，不依賴互動式 shell alias。若系統不支援符號連結，直接將同一入口建置為短名稱即可，例如 Windows：
+安裝預設不需要 sudo，也不會自動修改 PATH 或 shell 啟動設定。export 只影響目前 shell；若需要每次開終端都有效，可將該行加入自己的啟動設定（例如 ~/.bashrc），避免重複加入。
+
+可自訂目的地：`make install PREFIX=/custom/prefix` 安裝到 /custom/prefix/bin；或設定 BINDIR 指定完整目錄。DESTDIR 可用於暫存打包安裝。安裝後會依 PATH 狀態顯示下一步指令；既有同名執行檔及連結會被更新。
+
+若系統不支援符號連結，可將同一入口建置為短名稱，例如 Windows：
 
 ```powershell
 go build -o bin/idu.exe ./cmd/id-utils
-.\bin\idu.exe identity count --id '*1****6789'
+.\bin\idu.exe count --id '*1****6789'
 ```
+
+### 避免 command not found
+
+從專案根目錄執行：
+
+```bash
+./bin/idu --help
+```
+
+`./idu` 是找目前目錄的 idu，`idu` 是在 PATH 裡尋找，兩者都不會自動尋找 bin/。`make` 也不會將程式加入 PATH。執行檔名稱只輸入一次，不要輸入 `./bin/idu id-utils identity --help`。
+
+說明範例會沿用實際執行的名稱或路徑，例如用 ./bin/idu 執行，就提示 ./bin/idu；安裝後用 idu 執行，就提示 idu。含空白或單引號的路徑會使用適合 POSIX shell 的引號。
 
 ## 命令結構與說明
 
 ```text
 id-utils / idu
-└── identity
-    ├── generate   隨機產生或完整列舉
-    ├── check      驗證與通配符查詢
-    ├── count      不列舉的組合數計算
-    └── mask       字號遮罩
+├── generate   隨機產生或完整列舉
+├── check      驗證與通配符查詢
+├── count      不列舉的組合數計算
+└── mask       字號遮罩
 ```
 
 ```bash
 ./bin/idu --help
-./bin/idu identity --help
-./bin/idu identity count --help
-./bin/idu help identity count
+./bin/idu count --help
+./bin/idu help count
 ```
 
 無子命令時顯示該層說明；未知命令及無效參數回報非零狀態。說明選項以成功狀態結束。選項沿用 Go flag 慣例，`-id` 與 `--id` 均可，布林值 false 使用 `--show_status=false`；選項須在子命令之後，含 `*` 的樣式請加引號。
 
-## identity generate
+## generate
 
 ```bash
-./bin/idu identity generate
-./bin/idu identity generate --count 100 --letter A --gender 2 --output ids.zip
-./bin/idu identity generate --all --letter A --gender 1 --output a1.zip --progress --summary
+./bin/idu generate
+./bin/idu generate --count 100 --letter A --gender 2 --output ids.zip
+./bin/idu generate --all --letter A --gender 1 --output a1.zip --progress --summary
 ```
 
 | 選項 | 說明 |
@@ -62,12 +80,12 @@ id-utils / idu
 
 列舉順序為字母 A–Z、第二碼 1–2、第 3–9 碼由 0000000 至 9999999，末碼直接計算。固定字母與性別共 1,000 萬筆，全範圍共 5.2 億筆，完整 TXT 為 5,720,000,000 bytes（5.72 GB，約 5.33 GiB）。壓縮大小與耗時依環境而異。
 
-## identity check
+## check
 
 ```bash
-./bin/idu identity check --id A123456789
-./bin/idu identity check --id '*12345678*' --show_status=false
-./bin/idu identity check --id_file ids.zip --only_fail --summary
+./bin/idu check --id A123456789
+./bin/idu check --id '*12345678*' --show_status=false
+./bin/idu check --id_file ids.zip --only_fail --summary
 ```
 
 | 選項 | 說明 |
@@ -83,14 +101,14 @@ id-utils / idu
 
 通配符格式錯誤時停止並回報錯誤，檔案內容錯誤包含行號。無通配符的錯誤字號顯示驗證失敗。
 
-## identity count
+## count
 
 ```bash
-./bin/idu identity count --id '*1****6789'
+./bin/idu count --id '*1****6789'
 # 26000
-./bin/idu identity count --id '**********'
+./bin/idu count --id '**********'
 # 520000000
-./bin/idu identity count --id_file patterns.zip --summary
+./bin/idu count --id_file patterns.zip --summary
 ```
 
 | 選項 | 說明 |
@@ -113,14 +131,14 @@ id-utils / idu
 
 計算每個樣式內不重複的完整十碼字號，不是末四碼去重數，也不是已核發人數或安全評分。多行各自計算，重複行重複輸出，相互重疊樣式不做聯集去重。格式錯誤（含空行、非十碼或第二碼不合法）回報錯誤並停止。
 
-## identity mask
+## mask
 
 ```bash
-./bin/idu identity mask --id A123456789
+./bin/idu mask --id A123456789
 # ********89
-./bin/idu identity mask --id A123456789 --keep_last 0
+./bin/idu mask --id A123456789 --keep_last 0
 # **********
-./bin/idu identity mask --id_file ids.zip --output masked.txt --keep_last 4
+./bin/idu mask --id_file ids.zip --output masked.txt --keep_last 4
 ```
 
 | 選項 | 說明 |
@@ -169,12 +187,15 @@ check 的篩選只影響輸出計數。count 不列舉，候選恆為 0，輸出
 
 ## 舊版遷移
 
+根層級的 generate、check、count、mask 是主要介面。目前沒有已規劃的其他國家功能，故不增加必要的 identity 分層。已發布的 `idu identity <命令>` 保留為相容別名，例如 `idu identity count --id '*1****6789'` 與 `idu count --id '*1****6789'` 輸出相同。
+
+
 | 舊命令 | 主要新命令 |
 |---|---|
-| gen_id | idu identity generate |
-| id_guess | idu identity check |
-| id_guess --count_only | idu identity count（移除 count_only 選項） |
-| id_mask | idu identity mask |
+| gen_id | idu generate |
+| id_guess | idu check |
+| id_guess --count_only | idu count（移除 count_only 選項） |
+| id_mask | idu mask |
 
 舊 cmd/gen_id、cmd/id_guess、cmd/id_mask 仍可建置，僅呼叫 internal/cli 的共用實作。舊單連字號選項照常使用。check 也保留 count_only 作為相容選項；新操作建議使用獨立 count 子命令。
 

@@ -14,26 +14,27 @@ import (
 )
 
 func RunCheck(args []string, stdout, stderr io.Writer) error {
-	return runQuery(args, stdout, stderr, false)
+	return runQuery(args, stdout, stderr, false, "id-utils check")
 }
 
 // RunCount counts valid IDs without enumerating them.
 func RunCount(args []string, stdout, stderr io.Writer) error {
-	return runQuery(args, stdout, stderr, true)
+	return runQuery(args, stdout, stderr, true, "id-utils count")
 }
 
-func runQuery(args []string, stdout, stderr io.Writer, countMode bool) error {
-	name := "id-utils identity check"
-	if countMode {
-		name = "id-utils identity count"
-	}
+func runQuery(args []string, stdout, stderr io.Writer, countMode bool, name string) error {
 	fs := flag.NewFlagSet(name, flag.ContinueOnError)
+	example := "--id A123456789"
+	if countMode {
+		example = "--id '*1****6789'"
+	}
+	commandHelp(fs, name, example)
 	fs.SetOutput(stderr)
 	id := fs.String("id", "", "驗證字號或含 * 的十碼樣式")
 	file := fs.String("id_file", "", "讀取 .txt 或 .zip（內含 ids.txt）")
 	countOnly, success, fail, status := countMode, false, false, true
 	if !countMode {
-		fs.BoolVar(&countOnly, "count_only", false, "相容選項；建議改用 identity count")
+		fs.BoolVar(&countOnly, "count_only", false, "相容選項；建議改用 count")
 		fs.BoolVar(&success, "only_success", false, "只顯示成功結果")
 		fs.BoolVar(&fail, "only_fail", false, "只顯示失敗結果；與 only_success 並用時優先")
 		fs.BoolVar(&status, "show_status", true, "顯示驗證成功／失敗字樣")

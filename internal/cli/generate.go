@@ -11,7 +11,12 @@ import (
 )
 
 func RunGenerate(args []string, stdout, stderr io.Writer) error {
-	fs := flag.NewFlagSet("id-utils identity generate", flag.ContinueOnError)
+	return runGenerate(args, stdout, stderr, "id-utils generate")
+}
+
+func runGenerate(args []string, stdout, stderr io.Writer, name string) error {
+	fs := flag.NewFlagSet(name, flag.ContinueOnError)
+	commandHelp(fs, name, "--count 10 --output ids.zip")
 	fs.SetOutput(stderr)
 	count := fs.Int("count", 10, "隨機產生筆數（可能重複）")
 	all := fs.Bool("all", false, "依序列舉所有符合規則的組合")

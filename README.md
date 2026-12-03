@@ -12,12 +12,12 @@
 make build
 # bin/idu 是指向同一個 id-utils 執行檔的相對符號連結
 ./bin/idu --help
-./bin/idu identity generate --count 100 --output ids.zip --summary
-./bin/idu identity check --id_file ids.zip --only_fail --summary
-./bin/idu identity check --id 'A123****89' --only_success
-./bin/idu identity count --id '*1****6789'
+./bin/idu generate --count 100 --output ids.zip --summary
+./bin/idu check --id_file ids.zip --only_fail --summary
+./bin/idu check --id 'A123****89' --only_success
+./bin/idu count --id '*1****6789'
 # 26000
-./bin/idu identity mask --id A123456789
+./bin/idu mask --id A123456789
 # ********89
 ```
 
@@ -25,12 +25,26 @@ make build
 
 ```bash
 go build -o bin/id-utils ./cmd/id-utils
-go run ./cmd/id-utils identity count --id '*1****6789'
+go run ./cmd/id-utils count --id '*1****6789'
 ```
 
-`id-utils` 和 `idu` 使用相同的命令結構。`utils` 表示工具集合，`identity` 是功能領域；`generate`、`check`、`count`、`mask` 是子命令。
+`id-utils` 和 `idu` 使用相同的命令結構。`utils` 表示工具集合，`generate`、`check`、`count`、`mask` 是子命令。
 
 完整列舉共 5.2 億筆，TXT 約 5.72 GB，採逐筆產生與寫出。generate、check、count 的 `--progress` 與 `--summary` 預設關閉，開啟後診斷只寫入 stderr，stdout 保留結果。
+
+## 直接輸入 idu（安裝）
+
+`make`／`make build` 只產生專案內的 `bin/idu`，因此建置後請使用 `./bin/idu`。若希望在任何目錄直接輸入 `idu`：
+
+```bash
+make install
+export PATH="$HOME/.local/bin:$PATH"
+idu --help
+```
+
+預設安裝至 `~/.local/bin`，不需要 sudo。上面的 export 只影響目前 shell；若該目錄未在 PATH，可將這一行加入自己的 shell 啟動設定（例如 Bash 的 ~/.bashrc），再開啟終端。安裝程序會顯示 PATH 提示，不會自行修改 shell 設定。
+
+執行檔名稱只輸入一次：`./bin/idu --help`；不要寫成 `./bin/idu id-utils identity --help`。
 
 ## 文件與結構
 

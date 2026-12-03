@@ -19,10 +19,10 @@ func TestUnifiedCommands(t *testing.T) {
 		args []string
 		want string
 	}{
-		{[]string{"identity", "count", "--id", "*1****6789"}, "26000\n"},
-		{[]string{"identity", "check", "--id", "A123456789", "--show_status=false"}, "A123456789\n"},
-		{[]string{"identity", "mask", "--id", "A123456789"}, "********89\n"},
-		{[]string{"identity", "generate", "--count", "0"}, ""},
+		{[]string{"count", "--id", "*1****6789"}, "26000\n"},
+		{[]string{"check", "--id", "A123456789", "--show_status=false"}, "A123456789\n"},
+		{[]string{"mask", "--id", "A123456789"}, "********89\n"},
+		{[]string{"generate", "--count", "0"}, ""},
 	} {
 		var out, stderr bytes.Buffer
 		if err := Run(tc.args, &out, &stderr); err != nil {
@@ -33,7 +33,7 @@ func TestUnifiedCommands(t *testing.T) {
 		}
 	}
 	var out, stderr bytes.Buffer
-	if err := Run([]string{"identity", "generate", "--count", "3"}, &out, &stderr); err != nil {
+	if err := Run([]string{"generate", "--count", "3"}, &out, &stderr); err != nil {
 		t.Fatal(err)
 	}
 	ids := strings.Fields(out.String())
@@ -91,10 +91,10 @@ func TestUnifiedCountFilesAndMaskPipeline(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out, stderr bytes.Buffer
-	if err := Run([]string{"identity", "mask", "--id_file", input, "--output", masked}, &out, &stderr); err != nil {
+	if err := Run([]string{"mask", "--id_file", input, "--output", masked}, &out, &stderr); err != nil {
 		t.Fatal(err)
 	}
-	if err := Run([]string{"identity", "count", "--id_file", masked, "--summary"}, &out, &stderr); err != nil {
+	if err := Run([]string{"count", "--id_file", masked, "--summary"}, &out, &stderr); err != nil {
 		t.Fatal(err)
 	}
 	if out.String() != "5200000\n5200000\n" || !strings.Contains(stderr.String(), "[摘要] 完成") {
@@ -107,8 +107,70 @@ func TestUnifiedCountFilesAndMaskPipeline(t *testing.T) {
 	}
 	out.Reset()
 	stderr.Reset()
-	err := Run([]string{"identity", "count", "--id_file", path}, &out, &stderr)
+	err := Run([]string{"count", "--id_file", path}, &out, &stderr)
 	if err == nil || !strings.Contains(err.Error(), "第 2 行") || out.String() != "520000000\n" {
 		t.Fatal(err, out.String())
+	}
+}
+
+func TestActualInvocationHelp(t *testing.T) {
+	for _, program := range []string{"./bin/idu", "idu", "/tmp/my tools/idu", "/tmp/tool's/idu"} {
+		display := commandName(program)
+		for _, args := range [][]string{nil, {"--help"}, {"help", "count"}, {"generate", "--help"}, {"check", "--help"}, {"mask", "--help"}} {
+			var out, stderr bytes.Buffer
+			err := RunAs(program, args, &out, &stderr)
+			if ExitCode(err, &stderr) != 0 {
+				t.Fatal(err)
+			}
+			text := out.String() + stderr.String()
+			if program == "idu" && strings.Contains(text, "make install") {
+				t.Fatal("already installed invocation suggested repo-only commands")
+			}
+			if !strings.Contains(text, display+" ") {
+				t.Fatalf("missing invocation %q in %q", display, text)
+			}
+			if program == "./bin/idu" && strings.Contains(text, "使用 id-utils ") {
+				t.Fatal("suggested an uninstalled name")
+			}
+		}
+	}
+	for _, duplicate := range []string{"id-utils", "idu", "id-util", "./bin/idu"} {
+		var out, stderr bytes.Buffer
+		err := RunAs("./bin/idu", []string{duplicate, "identity", "--help"}, &out, &stderr)
+		if err == nil || !strings.Contains(err.Error(), "不需要再輸入執行檔名稱") || !strings.Contains(err.Error(), "./bin/idu --help") {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestCommandQuoting(t *testing.T) {
+	for _, tc := range []struct{ in, want string }{
+		{"./bin/idu", "./bin/idu"}, {"", "id-utils"}, {"/tmp/my tools/idu", "'/tmp/my tools/idu'"}, {"/tmp/tool's/idu", "'/tmp/tool'\\''s/idu'"},
+	} {
+		if got := commandName(tc.in); got != tc.want {
+			t.Fatalf("%q: got %q want %q", tc.in, got, tc.want)
+		}
+	}
+}
+
+func TestLegacyIdentityAlias(t *testing.T) {
+	for _, args := range [][]string{{"count", "--id", "*1****6789"}, {"check", "--id", "A123456789"}, {"mask", "--id", "A123456789"}, {"generate", "--count", "0"}} {
+		var flat, flatErr, legacy, legacyErr bytes.Buffer
+		if err := Run(args, &flat, &flatErr); err != nil {
+			t.Fatal(err)
+		}
+		if err := Run(append([]string{"identity"}, args...), &legacy, &legacyErr); err != nil {
+			t.Fatal(err)
+		}
+		if flat.String() != legacy.String() || flatErr.String() != legacyErr.String() {
+			t.Fatal("legacy alias changed results")
+		}
+	}
+	var out, stderr bytes.Buffer
+	if err := Run(nil, &out, &stderr); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(out.String(), "identity count") {
+		t.Fatal("root help promoted legacy nesting")
 	}
 }

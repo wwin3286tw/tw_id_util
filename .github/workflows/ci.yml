@@ -39,11 +39,18 @@ jobs:
       - name: Smoke test unified CLI and alias
         run: |
           test -L bin/idu
-          test "$(./bin/id-utils identity count --id '*1****6789')" = 26000
+          test "$(./bin/id-utils count --id '*1****6789')" = 26000
+          test "$(./bin/idu count --id '*1****6789')" = 26000
+          test "$(./bin/idu mask --id A123456789)" = '********89'
+          test "$(./bin/idu check --id A123456789 --show_status=false)" = A123456789
+          test -z "$(./bin/idu generate --count 0)"
           test "$(./bin/idu identity count --id '*1****6789')" = 26000
-          test "$(./bin/idu identity mask --id A123456789)" = '********89'
-          test "$(./bin/idu identity check --id A123456789 --show_status=false)" = A123456789
-          test -z "$(./bin/idu identity generate --count 0)"
+      - name: Test installation
+        run: |
+          make install PREFIX="$RUNNER_TEMP/idu install"
+          export PATH="$RUNNER_TEMP/idu install/bin:$PATH"
+          test "$(idu count --id '*1****6789')" = 26000
+          test -L "$RUNNER_TEMP/idu install/bin/idu"
       - name: Test with race detector
         run: go test -race ./...
       - name: Vet

@@ -1,39 +1,42 @@
-# 統一 CLI 遷移規劃
+# CLI 結構與 UX 改善規劃
 
-狀態：已實作；遷移與驗收方式如下。
+狀態：已實作；下列為目前的決策及驗收方式。
 
-## 目標
+## 目標與命令結構
 
-正式執行檔名稱為 `id-utils`，短名稱 `idu` 指向同一執行檔。`utils` 表達工具集合；`identity` 為功能領域，先支援台灣國民身分證字號。
+正式執行檔為 id-utils，短名稱 idu 指向同一執行檔。utils 表示工具集合。目前功能均處理台灣國民身分證字號，沒有已規劃的其他國家功能，因此將產生、驗證、計數與遮罩直接放在根層級。
 
 ```text
 id-utils / idu
-└── identity
-    ├── generate
-    ├── check
-    ├── count
-    └── mask
+├── generate
+├── check
+├── count
+└── mask
 ```
 
-## 決策與實作順序
+先前發布的 identity 群組保留為相容別名，但首頁及主要文件使用短指令。
 
-1. 將現有三個 CLI 的實作與測試移入 `internal/cli`，共用既有 identity、idfile 與 report 模組。
-2. 新增 `cmd/id-utils` 單一主要入口，提供根命令、identity 群組、各子命令的說明與錯誤處理。
-3. 將數學計數提供為獨立的 `identity count`，每筆輸入輸出一行數字；不註冊查詢結果篩選及狀態顯示選項。
-4. 保留舊的 gen_id、id_guess、id_mask 建置入口作為精簡相容包裝，不複製功能實作。舊 id_guess 的 -count_only 保留，新文件以 identity count 為主要介面。
-5. 沿用現有參數名稱，接受 Go flag 支援的單／雙連字號，避免在改命令結構時同時改參數語意。
-6. 以相對符號連結建立 idu，Windows 可將相同入口建置為 idu.exe；不依賴使用者的 shell alias。
-7. 更新 README、使用文件及 CI，驗收後提交並推送。
+## UX 問題與處理
+
+- 建置後以 ./bin/idu 執行，說明卻推薦未安裝的 id-utils：以 os.Args[0] 將實際名稱／路徑帶入所有層級的說明及例子，含空白或單引號的路徑採 POSIX shell 引號。
+- make 被誤認為安裝：明確分為 build 與 install；建置完成即顯示可用指令。
+- 安裝後仍找不到命令：make install 預設安裝至 ~/.local/bin，檢查 PATH 並顯示對應下一步，不自行修改 shell 設定。
+- 重複輸入執行檔名稱：對已知重複名稱提供具體修正指令，未知輸入仍不原樣回顯。
+- 只有一個 identity 群組卻多一層操作：四個功能提升至根層級，沿用舊群組作相容別名。
+
+## 程式與相容性
+
+- cmd/id-utils 為主要入口，internal/cli 共用命令路由與功能實作。
+- 舊 gen_id、id_guess、id_mask 保留精簡包裝；舊 count_only 仍支援，新文件以獨立 count 命令為主。
+- 原參數名稱及單／雙連字號行為沿用 Go flag；輸出結果與 stderr 診斷分開。
+- Make build 建置一個執行檔及相對的 idu 連結；Windows 可直接建置同一入口為 idu.exe。
+- Make install 支援 PREFIX、BINDIR、DESTDIR；安裝與暫存打包均有對應提示。
+- GitHub 儲存庫與 Go module 沿用 tw_id_util。
 
 ## 驗收
 
-- 根命令、identity 群組及四個子命令可顯示說明；錯誤命令與缺少必要參數回報非零狀態。
-- generate、check、count、mask 的 stdout 與舊版功能一致。
-- id-utils 與 idu 對同樣輸入產生一致的結果。
-- TXT／ZIP、進度摘要、遮罩錯誤不回顯原始內容及寫檔失敗處理維持既有行為。
-- 舊命令包裝仍可建置並通過基本執行驗證。
-- 通過 go test -race ./...、go vet ./...、格式檢查、建置及 GitHub CI。
-
-## 範圍
-
-本次統一執行檔與命令命名。GitHub 儲存庫網址與 Go module 路徑沿用 tw_id_util；平行處理及其他識別碼類型留待後續需求。
+- 根層級四命令、相容群組、舊入口的結果一致，說明與結束狀態正確。
+- ./bin/idu 的範例可直接複製執行；安裝後以 idu 呼叫時，不提示未安裝名稱或僅適用於原始碼目錄的操作。
+- 含空白／單引號的執行路徑、含空白的安裝目的地、PATH 已含／未含安裝目錄、DESTDIR 暫存安裝均驗證。
+- 原 TXT／ZIP、進度摘要、遮罩隱私與失敗檔案處理保持原行為。
+- 執行 go test -race ./...、go vet ./...、建置、CLI 整合測試及 GitHub CI（含安裝驗證）。
