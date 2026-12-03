@@ -58,6 +58,7 @@ idu --help
 
 ## 文件與結構
 
+- [Benchmark 基準](docs/benchmark-baseline.md)：本機五次量測、環境與 profile 摘要。
 - [Benchmark 規劃](docs/benchmark-plan.md)：`idu benchmark` 多模式、worker 比較、磁碟測試與驗收標準。
 - [使用說明](docs/usage.md)：命令、安裝、舊版遷移、ZIP、遮罩及統計。
 - [字號規則](docs/rules.md)：格式、字母對照、檢查碼與動態規劃計數。

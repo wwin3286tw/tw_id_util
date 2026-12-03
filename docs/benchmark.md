@@ -20,6 +20,8 @@ make build
 ./bin/idu benchmark --mode all --workers 1,2,4 --format both --repeat 5 --report json --output benchmark.json
 ```
 
+本機已完成五次基準與 profile，結果見 [基準紀錄](benchmark-baseline.md)。
+
 ## 模式
 
 | --mode | 工作內容 |
