@@ -84,3 +84,11 @@ func TestMatchStopsAndRejectsInvalidPattern(t *testing.T) {
 		}
 	}
 }
+
+func TestCandidateProgress(t *testing.T) {
+	candidates, matches := 0, 0
+	err := MatchWithProgress("A*00000000", func(string) error { matches++; return nil }, func() { candidates++ })
+	if err != nil || candidates != 2 || matches != 0 {
+		t.Fatal(candidates, matches, err)
+	}
+}

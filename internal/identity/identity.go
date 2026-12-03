@@ -53,6 +53,12 @@ func Random(letter byte, gender int) string {
 // Match streams all valid IDs matching a ten-character pattern. '*' matches
 // the alphabet at position zero and digits elsewhere. Callback errors stop work.
 func Match(pattern string, emit func(string) error) error {
+	return MatchWithProgress(pattern, emit, nil)
+}
+
+// MatchWithProgress calls examined once for each nine-character prefix checked,
+// including candidates excluded by a fixed final digit. It never buffers results.
+func MatchWithProgress(pattern string, emit func(string) error, examined func()) error {
 	if len(pattern) != 10 {
 		return fmt.Errorf("字號或樣式必須為十碼")
 	}
@@ -78,6 +84,9 @@ func Match(pattern string, emit func(string) error) error {
 	walk = func(i int) error {
 		if i == 9 {
 			d, _ := CheckDigit(string(id[:9]))
+			if examined != nil {
+				examined()
+			}
 			if pattern[9] != '*' && pattern[9] != d {
 				return nil
 			}

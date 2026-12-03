@@ -8,6 +8,7 @@ import (
 
 	"github.com/wwin3286tw/tw_id_util/internal/identity"
 	"github.com/wwin3286tw/tw_id_util/internal/idfile"
+	"github.com/wwin3286tw/tw_id_util/internal/report"
 )
 
 func run(args []string, stdout, stderr io.Writer) error {
@@ -18,6 +19,8 @@ func run(args []string, stdout, stderr io.Writer) error {
 	letter := fs.String("letter", "", "限定首碼 A–Z")
 	gender := fs.Int("gender", 0, "限定第二碼 1 或 2；0 表示全部")
 	output := fs.String("output", "", "輸出 .txt 或 .zip；省略則輸出終端")
+	progress := fs.Bool("progress", false, "每秒將進度寫入 stderr")
+	summary := fs.Bool("summary", false, "完成後將統計摘要寫入 stderr")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -46,8 +49,25 @@ func run(args []string, stdout, stderr io.Writer) error {
 		}
 		l = (*letter)[0]
 	}
-	return idfile.Write(*output, stdout, func(w io.Writer) error {
-		emit := func(id string) error { _, err := fmt.Fprintln(w, id); return err }
+	total := uint64(*count)
+	if *all {
+		total = 520000000
+		if l != 0 {
+			total /= 26
+		}
+		if *gender != 0 {
+			total /= 2
+		}
+	}
+	stats := report.New(stderr, true, *progress, *summary, total)
+	err := idfile.Write(*output, stdout, func(w io.Writer) error {
+		emit := func(id string) error {
+			_, err := fmt.Fprintln(w, id)
+			if err == nil {
+				stats.Add(report.Stats{Generated: 1, Output: 1})
+			}
+			return err
+		}
 		if *all {
 			pattern := []byte("**********")
 			if l != 0 {
@@ -65,6 +85,7 @@ func run(args []string, stdout, stderr io.Writer) error {
 		}
 		return nil
 	})
+	return stats.Finish(err)
 }
 
 func main() {

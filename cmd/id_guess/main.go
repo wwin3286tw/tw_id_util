@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/wwin3286tw/tw_id_util/internal/identity"
 	"github.com/wwin3286tw/tw_id_util/internal/idfile"
+	"github.com/wwin3286tw/tw_id_util/internal/report"
 )
 
 func run(args []string, stdout, stderr io.Writer) error {
@@ -20,6 +22,8 @@ func run(args []string, stdout, stderr io.Writer) error {
 	success := fs.Bool("only_success", false, "只顯示成功結果")
 	fail := fs.Bool("only_fail", false, "只顯示失敗結果；與 only_success 並用時優先")
 	status := fs.Bool("show_status", true, "顯示驗證成功／失敗字樣")
+	progress := fs.Bool("progress", false, "每秒將進度寫入 stderr")
+	summary := fs.Bool("summary", false, "完成後將統計摘要寫入 stderr")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -29,6 +33,7 @@ func run(args []string, stdout, stderr io.Writer) error {
 	if (*id == "") == (*file == "") {
 		return fmt.Errorf("請指定 -id 或 -id_file，兩者擇一")
 	}
+	stats := report.New(stderr, false, *progress, *summary, 0)
 	out := bufio.NewWriter(stdout)
 	print := func(s string, valid bool) error {
 		if (*fail && valid) || (*success && !*fail && !valid) {
@@ -44,20 +49,37 @@ func run(args []string, stdout, stderr io.Writer) error {
 		} else {
 			_, err = fmt.Fprintln(out, s)
 		}
+		if err == nil {
+			stats.Add(report.Stats{Output: 1})
+		}
 		return err
 	}
 	visit := func(s string) error {
+		stats.Add(report.Stats{Inputs: 1})
 		if !strings.Contains(s, "*") {
-			return print(s, identity.Valid(s))
+			valid := identity.Valid(s)
+			if valid {
+				stats.Add(report.Stats{Valid: 1})
+			} else {
+				stats.Add(report.Stats{Invalid: 1})
+			}
+			return print(s, valid)
 		}
+		stats.Add(report.Stats{Patterns: 1})
 		found := false
-		err := identity.Match(s, func(candidate string) error { found = true; return print(candidate, true) })
+		err := identity.MatchWithProgress(s, func(candidate string) error {
+			found = true
+			stats.Add(report.Stats{Matches: 1})
+			return print(candidate, true)
+		}, func() { stats.Add(report.Stats{Candidates: 1}) })
 		if err != nil {
 			return err
 		}
 		if !found {
+			stats.Add(report.Stats{Unmatched: 1})
 			return print(s, false)
 		}
+		stats.Add(report.Stats{Matched: 1})
 		return nil
 	}
 	var err error
@@ -67,10 +89,7 @@ func run(args []string, stdout, stderr io.Writer) error {
 		err = idfile.Read(*file, visit)
 	}
 	flushErr := out.Flush()
-	if err != nil {
-		return err
-	}
-	return flushErr
+	return stats.Finish(errors.Join(err, flushErr))
 }
 
 func main() {
