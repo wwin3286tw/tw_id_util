@@ -59,25 +59,8 @@ func Match(pattern string, emit func(string) error) error {
 // MatchWithProgress calls examined once for each nine-character prefix checked,
 // including candidates excluded by a fixed final digit. It never buffers results.
 func MatchWithProgress(pattern string, emit func(string) error, examined func()) error {
-	if len(pattern) != 10 {
-		return fmt.Errorf("字號或樣式必須為十碼")
-	}
-	for i := 0; i < 10; i++ {
-		c := pattern[i]
-		if c == '*' {
-			continue
-		}
-		if i == 0 {
-			if c < 'A' || c > 'Z' {
-				return fmt.Errorf("首碼須為 A–Z 或 *")
-			}
-		} else if i == 1 {
-			if c != '1' && c != '2' {
-				return fmt.Errorf("第二碼須為 1、2 或 *")
-			}
-		} else if c < '0' || c > '9' {
-			return fmt.Errorf("數字位置須為 0–9 或 *")
-		}
+	if err := validatePattern(pattern); err != nil {
+		return err
 	}
 	id := []byte(pattern)
 	var walk func(int) error
@@ -111,4 +94,28 @@ func MatchWithProgress(pattern string, emit func(string) error, examined func())
 		return nil
 	}
 	return walk(0)
+}
+
+func validatePattern(pattern string) error {
+	if len(pattern) != 10 {
+		return fmt.Errorf("字號或樣式必須為十碼")
+	}
+	for i := 0; i < 10; i++ {
+		c := pattern[i]
+		if c == '*' {
+			continue
+		}
+		if i == 0 {
+			if c < 'A' || c > 'Z' {
+				return fmt.Errorf("首碼須為 A–Z 或 *")
+			}
+		} else if i == 1 {
+			if c != '1' && c != '2' {
+				return fmt.Errorf("第二碼須為 1、2 或 *")
+			}
+		} else if c < '0' || c > '9' {
+			return fmt.Errorf("數字位置須為 0–9 或 *")
+		}
+	}
+	return nil
 }

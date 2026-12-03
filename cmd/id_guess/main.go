@@ -19,6 +19,7 @@ func run(args []string, stdout, stderr io.Writer) error {
 	fs.SetOutput(stderr)
 	id := fs.String("id", "", "驗證字號或含 * 的十碼樣式")
 	file := fs.String("id_file", "", "讀取 .txt 或 .zip（內含 ids.txt）")
+	countOnly := fs.Bool("count_only", false, "只輸出符合規則的組合數，不列舉字號")
 	success := fs.Bool("only_success", false, "只顯示成功結果")
 	fail := fs.Bool("only_fail", false, "只顯示失敗結果；與 only_success 並用時優先")
 	status := fs.Bool("show_status", true, "顯示驗證成功／失敗字樣")
@@ -32,6 +33,9 @@ func run(args []string, stdout, stderr io.Writer) error {
 	}
 	if (*id == "") == (*file == "") {
 		return fmt.Errorf("請指定 -id 或 -id_file，兩者擇一")
+	}
+	if *countOnly && (*success || *fail) {
+		return fmt.Errorf("-count_only 不可與 -only_success 或 -only_fail 同時使用")
 	}
 	stats := report.New(stderr, false, *progress, *summary, 0)
 	out := bufio.NewWriter(stdout)
@@ -56,6 +60,33 @@ func run(args []string, stdout, stderr io.Writer) error {
 	}
 	visit := func(s string) error {
 		stats.Add(report.Stats{Inputs: 1})
+		if *countOnly {
+			wildcard := strings.Contains(s, "*")
+			if wildcard {
+				stats.Add(report.Stats{Patterns: 1})
+			}
+			n, err := identity.Count(s)
+			if err != nil {
+				return err
+			}
+			if wildcard {
+				stats.Add(report.Stats{Matches: n})
+				if n > 0 {
+					stats.Add(report.Stats{Matched: 1})
+				} else {
+					stats.Add(report.Stats{Unmatched: 1})
+				}
+			} else if n > 0 {
+				stats.Add(report.Stats{Valid: 1})
+			} else {
+				stats.Add(report.Stats{Invalid: 1})
+			}
+			_, err = fmt.Fprintln(out, n)
+			if err == nil {
+				stats.Add(report.Stats{Output: 1})
+			}
+			return err
+		}
 		if !strings.Contains(s, "*") {
 			valid := identity.Valid(s)
 			if valid {
