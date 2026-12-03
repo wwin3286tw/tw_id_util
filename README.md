@@ -44,7 +44,7 @@ idu --help
 
 預設安裝至 `~/.local/bin`，不需要 sudo。上面的 export 只影響目前 shell；若該目錄未在 PATH，可將這一行加入自己的 shell 啟動設定（例如 Bash 的 ~/.bashrc），再開啟終端。安裝程序會顯示 PATH 提示，不會自行修改 shell 設定。
 
-執行檔名稱只輸入一次：`./bin/idu --help`；不要寫成 `./bin/idu id-utils identity --help`。
+執行檔名稱只輸入一次：`./bin/idu --help`；不要寫成 `./bin/idu id-utils --help`。
 
 ## 文件與結構
 

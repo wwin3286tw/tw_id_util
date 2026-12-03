@@ -44,7 +44,6 @@ jobs:
           test "$(./bin/idu mask --id A123456789)" = '********89'
           test "$(./bin/idu check --id A123456789 --show_status=false)" = A123456789
           test -z "$(./bin/idu generate --count 0)"
-          test "$(./bin/idu identity count --id '*1****6789')" = 26000
       - name: Test installation
         run: |
           make install PREFIX="$RUNNER_TEMP/idu install"

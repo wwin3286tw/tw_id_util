@@ -48,7 +48,7 @@ func TestUnifiedCommands(t *testing.T) {
 }
 
 func TestRoutingAndHelp(t *testing.T) {
-	for _, args := range [][]string{nil, {"identity"}, {"--help"}, {"identity", "--help"}, {"help"}, {"help", "identity"}, {"help", "identity", "count"}} {
+	for _, args := range [][]string{nil, {"--help"}, {"help"}, {"help", "count"}} {
 		var out, stderr bytes.Buffer
 		err := Run(args, &out, &stderr)
 		if ExitCode(err, &stderr) != 0 || !strings.Contains(out.String()+stderr.String(), "id-utils") {
@@ -57,8 +57,8 @@ func TestRoutingAndHelp(t *testing.T) {
 	}
 	for _, command := range []string{"generate", "check", "count", "mask"} {
 		var out, stderr bytes.Buffer
-		err := Run([]string{"identity", command, "--help"}, &out, &stderr)
-		if !errors.Is(err, flag.ErrHelp) || !strings.Contains(stderr.String(), "identity "+command) {
+		err := Run([]string{command, "--help"}, &out, &stderr)
+		if !errors.Is(err, flag.ErrHelp) || !strings.Contains(stderr.String(), "id-utils "+command) {
 			t.Fatal(command, err, stderr.String())
 		}
 		if command == "count" && (strings.Contains(stderr.String(), "-only_success") || strings.Contains(stderr.String(), "-count_only")) {
@@ -153,24 +153,12 @@ func TestCommandQuoting(t *testing.T) {
 	}
 }
 
-func TestLegacyIdentityAlias(t *testing.T) {
-	for _, args := range [][]string{{"count", "--id", "*1****6789"}, {"check", "--id", "A123456789"}, {"mask", "--id", "A123456789"}, {"generate", "--count", "0"}} {
-		var flat, flatErr, legacy, legacyErr bytes.Buffer
-		if err := Run(args, &flat, &flatErr); err != nil {
-			t.Fatal(err)
+func TestIdentityGroupRemoved(t *testing.T) {
+	for _, args := range [][]string{{"identity"}, {"identity", "--help"}, {"identity", "count", "--id", "*1****6789"}, {"help", "identity"}} {
+		var out, stderr bytes.Buffer
+		err := Run(args, &out, &stderr)
+		if err == nil || ExitCode(err, &stderr) != 1 || out.Len() != 0 {
+			t.Fatal("removed group accepted", args, err)
 		}
-		if err := Run(append([]string{"identity"}, args...), &legacy, &legacyErr); err != nil {
-			t.Fatal(err)
-		}
-		if flat.String() != legacy.String() || flatErr.String() != legacyErr.String() {
-			t.Fatal("legacy alias changed results")
-		}
-	}
-	var out, stderr bytes.Buffer
-	if err := Run(nil, &out, &stderr); err != nil {
-		t.Fatal(err)
-	}
-	if strings.Contains(out.String(), "identity count") {
-		t.Fatal("root help promoted legacy nesting")
 	}
 }

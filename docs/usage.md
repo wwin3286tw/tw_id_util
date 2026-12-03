@@ -37,7 +37,7 @@ go build -o bin/idu.exe ./cmd/id-utils
 ./bin/idu --help
 ```
 
-`./idu` 是找目前目錄的 idu，`idu` 是在 PATH 裡尋找，兩者都不會自動尋找 bin/。`make` 也不會將程式加入 PATH。執行檔名稱只輸入一次，不要輸入 `./bin/idu id-utils identity --help`。
+`./idu` 是找目前目錄的 idu，`idu` 是在 PATH 裡尋找，兩者都不會自動尋找 bin/。`make` 也不會將程式加入 PATH。執行檔名稱只輸入一次，不要輸入 `./bin/idu id-utils --help`。
 
 說明範例會沿用實際執行的名稱或路徑，例如用 ./bin/idu 執行，就提示 ./bin/idu；安裝後用 idu 執行，就提示 idu。含空白或單引號的路徑會使用適合 POSIX shell 的引號。
 
@@ -187,7 +187,7 @@ check 的篩選只影響輸出計數。count 不列舉，候選恆為 0，輸出
 
 ## 舊版遷移
 
-根層級的 generate、check、count、mask 是主要介面。目前沒有已規劃的其他國家功能，故不增加必要的 identity 分層。已發布的 `idu identity <命令>` 保留為相容別名，例如 `idu identity count --id '*1****6789'` 與 `idu count --id '*1****6789'` 輸出相同。
+根層級的 generate、check、count、mask 是主要介面。目前沒有已規劃的其他國家功能，故不增加必要的 identity 分層。`idu identity <命令>` 已移除，請直接使用 `idu <命令>`，例如 `idu count --id '*1****6789'`。
 
 
 | 舊命令 | 主要新命令 |

@@ -31,23 +31,6 @@ func rootHelp(program string) string {
 	}
 	return text
 }
-func identityHelp(program string) string {
-	return fmt.Sprintf(`identity 為舊版相容群組；一般操作可直接使用 %[1]s count 等命令。
-使用方式：%[1]s identity <命令> [選項]
-
-命令：
-  generate    隨機產生或完整列舉符合規則的字號
-  check       驗證字號或列出通配符符合結果
-  count       直接計算符合規則的組合數
-  mask        遮罩字號，預設保留末兩碼
-
-範例：
-  %[1]s identity count --id '*1****6789'
-  %[1]s identity check --id A123456789
-
-使用 %[1]s identity <命令> --help 查看選項。
-`, program)
-}
 
 // commandName formats the invocation as a copyable shell command, including
 // relative paths and paths with spaces. No global process state is changed.
@@ -93,23 +76,7 @@ func runAs(program string, args []string, stdout, stderr io.Writer) error {
 		}
 		return flag.ErrHelp
 	}
-	if args[0] == "identity" {
-		// Compatibility group for previously published commands.
-		if len(args) == 1 {
-			_, err := io.WriteString(stdout, identityHelp(program))
-			return err
-		}
-		if helpArg(args[1]) {
-			if len(args) != 2 {
-				return fmt.Errorf("說明選項不接受其他參數")
-			}
-			if _, err := io.WriteString(stderr, identityHelp(program)); err != nil {
-				return err
-			}
-			return flag.ErrHelp
-		}
-		return dispatch(program+" identity", args[1], args[2:], stdout, stderr)
-	}
+
 	switch args[0] {
 	case "id-utils", "idu", "id-util", "./bin/idu", "./bin/id-utils":
 		return fmt.Errorf("不需要再輸入執行檔名稱。請直接執行：\n  %s --help", program)
