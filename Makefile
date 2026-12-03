@@ -1,4 +1,4 @@
-.PHONY: build install test vet
+.PHONY: build install test vet bench bench-io
 
 PREFIX ?= $(HOME)/.local
 BINDIR ?= $(PREFIX)/bin
@@ -29,3 +29,9 @@ test:
 
 vet:
 	go vet ./...
+
+bench:
+	go test ./internal/identity -run '^$$' -bench . -benchmem -count=5
+
+bench-io:
+	go test ./internal/idfile -run '^$$' -bench . -benchmem -count=5

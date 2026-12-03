@@ -50,6 +50,11 @@ jobs:
           export PATH="$RUNNER_TEMP/idu install/bin:$PATH"
           test "$(idu count --id '*1****6789')" = 26000
           test -L "$RUNNER_TEMP/idu install/bin/idu"
+      - name: Benchmark correctness smoke test
+        run: |
+          ./bin/idu benchmark --mode all --records 2003 --workers 1,2 --format both --layout sharded --repeat 1 --warmup 0 --sync end --report json --output "$RUNNER_TEMP/benchmark.json"
+          python3 -c 'import json,sys; r=json.load(open(sys.argv[1])); assert r["status"] == "complete"; assert len(r["results"]) == 20; assert all(s["counts"]["processed"] == 2003 for x in r["results"] for s in x["samples"])' "$RUNNER_TEMP/benchmark.json"
+          go test ./internal/identity ./internal/idfile -run '^$' -bench . -benchtime=1x
       - name: Test with race detector
         run: go test -race ./...
       - name: Vet

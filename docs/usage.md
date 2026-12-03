@@ -48,7 +48,8 @@ id-utils / idu
 ├── generate   隨機產生或完整列舉
 ├── check      驗證與通配符查詢
 ├── count      不列舉的組合數計算
-└── mask       字號遮罩
+├── mask       字號遮罩
+└── benchmark  CPU、磁碟及多 worker 效能測試
 ```
 
 ```bash
@@ -155,6 +156,16 @@ id-utils / idu
 輸入與輸出必須為不同檔案，既存的硬連結／符號連結別名也會拒絕。檔案輸出全部成功後才發布，失敗時既存目標不變；stdout 失敗前可能已輸出部分遮罩結果。遮罩通常不再是完整字號，不能直接當作 mask 輸入。
 
 遮罩不去重，不同字號可以產生相同文字；它只提供顯示保護，不代表去識別化或安全認證。mask 不提供 progress／summary。
+
+## benchmark
+
+```bash
+./bin/idu benchmark
+./bin/idu benchmark --mode generate --workers 1,2,4,8 --repeat 5
+./bin/idu benchmark --mode disk --format zip --dir ./bench-data
+```
+
+預設 quick 不寫測試檔案；各組處理相同總筆數。支援 generate／verify／count／mask／disk／read／pipeline 及 all，可輸出文字或 JSON。用途、所有選項、同步及暫存清理見 [效能測試](benchmark.md)。
 
 ## 檔案行為
 

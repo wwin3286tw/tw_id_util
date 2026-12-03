@@ -21,6 +21,7 @@ func rootHelp(program string) string {
   check       驗證字號或查詢通配符符合結果
   count       直接計算符合規則的組合數
   mask        遮罩字號，預設保留末兩碼
+  benchmark   比較 CPU、磁碟及多 worker 效能
 
 查看選項：
   %[1]s --help
@@ -86,6 +87,8 @@ func runAs(program string, args []string, stdout, stderr io.Writer) error {
 
 func dispatch(program, command string, args []string, stdout, stderr io.Writer) error {
 	switch command {
+	case "benchmark":
+		return runBenchmark(args, stdout, stderr, program+" benchmark")
 	case "generate":
 		return runGenerate(args, stdout, stderr, program+" generate")
 	case "check":

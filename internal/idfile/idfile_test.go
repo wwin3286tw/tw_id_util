@@ -124,3 +124,23 @@ func TestZIP64(t *testing.T) {
 type zeroReader struct{}
 
 func (zeroReader) Read(p []byte) (int, error) { clear(p); return len(p), nil }
+
+func TestWriteWithSync(t *testing.T) {
+	for _, ext := range []string{".txt", ".zip"} {
+		path := filepath.Join(t.TempDir(), "synced"+ext)
+		if err := WriteWithSync(path, nil, func(w io.Writer) error { _, e := io.WriteString(w, "A123456789\n"); return e }, true); err != nil {
+			t.Fatal(err)
+		}
+		if err := Read(path, func(s string) error {
+			if s != "A123456789" {
+				t.Fatal(s)
+			}
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := WriteWithSync("", io.Discard, func(io.Writer) error { return nil }, true); err == nil {
+		t.Fatal("sync stdout accepted")
+	}
+}

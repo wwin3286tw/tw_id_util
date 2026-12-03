@@ -32,6 +32,16 @@ go run ./cmd/id-utils count --id '*1****6789'
 
 完整列舉共 5.2 億筆，TXT 約 5.72 GB，採逐筆產生與寫出。generate、check、count 的 `--progress` 與 `--summary` 預設關閉，開啟後診斷只寫入 stderr，stdout 保留結果。
 
+## 效能測試
+
+```bash
+./bin/idu benchmark --help
+./bin/idu benchmark --mode verify --workers 1,2,4,8 --records 1000000 --repeat 5
+./bin/idu benchmark --mode all --workers 1,2,4 --format both --report json --output benchmark.json
+```
+
+預設 quick 只測 CPU。可測產生、驗證、計數、遮罩、磁碟讀寫及多 worker pipeline；相同總工作量比較，檔案會回讀驗證並預設清理。測試中的並行處理不會改變既有命令行為。完整說明見 [效能測試](docs/benchmark.md)。
+
 ## 直接輸入 idu（安裝）
 
 `make`／`make build` 只產生專案內的 `bin/idu`，因此建置後請使用 `./bin/idu`。若希望在任何目錄直接輸入 `idu`：
@@ -48,6 +58,7 @@ idu --help
 
 ## 文件與結構
 
+- [Benchmark 規劃](docs/benchmark-plan.md)：`idu benchmark` 多模式、worker 比較、磁碟測試與驗收標準。
 - [使用說明](docs/usage.md)：命令、安裝、舊版遷移、ZIP、遮罩及統計。
 - [字號規則](docs/rules.md)：格式、字母對照、檢查碼與動態規劃計數。
 - [統一 CLI 遷移規劃](docs/cli-plan.md)：命名、相容策略與驗收。
@@ -58,7 +69,8 @@ cmd/id-utils/     主要 CLI 入口
 cmd/gen_id/       舊版相容入口
 cmd/id_guess/     舊版相容入口
 cmd/id_mask/      舊版相容入口
-internal/cli/     命令路由及四個功能的 CLI 實作
+internal/cli/     命令路由與 CLI 實作
+internal/benchmark/ 測試矩陣、worker、量測與報告
 internal/identity/ 字號規則、產生、列舉、計數與遮罩
 internal/idfile/  TXT／ZIP 串流讀寫
 internal/report/  共用進度與統計

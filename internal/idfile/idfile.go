@@ -19,6 +19,15 @@ func supported(path string) bool {
 // Write publishes a complete output file only after all writes and closes succeed.
 // An existing destination is replaced on success.
 func Write(path string, stdout io.Writer, produce func(io.Writer) error) error {
+	return WriteWithSync(path, stdout, produce, false)
+}
+
+// WriteWithSync optionally syncs file contents before close and rename.
+// It does not sync the directory or promise power-loss durability.
+func WriteWithSync(path string, stdout io.Writer, produce func(io.Writer) error, syncFile bool) error {
+	if syncFile && path == "" {
+		return fmt.Errorf("同步寫入須指定檔案")
+	}
 	if path == "" {
 		b := bufio.NewWriter(stdout)
 		if err := produce(b); err != nil {
@@ -53,6 +62,11 @@ func Write(path string, stdout io.Writer, produce func(io.Writer) error) error {
 	}
 	if zw != nil {
 		if err = zw.Close(); err != nil {
+			return err
+		}
+	}
+	if syncFile {
+		if err = f.Sync(); err != nil {
 			return err
 		}
 	}
