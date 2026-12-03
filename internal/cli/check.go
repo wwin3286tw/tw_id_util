@@ -25,10 +25,12 @@ func RunCount(args []string, stdout, stderr io.Writer) error {
 func runQuery(args []string, stdout, stderr io.Writer, countMode bool, name string) error {
 	fs := flag.NewFlagSet(name, flag.ContinueOnError)
 	example := "--id A123456789"
+	description := "驗證台灣國民身分證字號的格式與檢查碼，或查詢含 * 樣式的符合結果。\n完整字號顯示驗證成功／失敗；含 * 時逐筆列出符合規則的字號。\n支援單筆或 TXT／ZIP 批次處理；驗證成功不代表字號已實際核發。"
 	if countMode {
 		example = "--id '*1****6789'"
+		description = "以數學方式計算指定樣式下，符合規則且不重複的完整字號數，不展開候選。\n支援單筆或 TXT／ZIP 批次處理，每筆輸入輸出一行純數字。\n計算的是符合規則的可能數，不是已核發人數或安全評分。"
 	}
-	commandHelp(fs, name, example)
+	commandHelp(fs, name, description, example)
 	fs.SetOutput(stderr)
 	id := fs.String("id", "", "驗證字號或含 * 的十碼樣式")
 	file := fs.String("id_file", "", "讀取 .txt 或 .zip（內含 ids.txt）")

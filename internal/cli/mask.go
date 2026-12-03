@@ -18,7 +18,9 @@ func RunMask(args []string, stdout, stderr io.Writer) error {
 
 func runMask(args []string, stdout, stderr io.Writer, name string) error {
 	fs := flag.NewFlagSet(name, flag.ContinueOnError)
-	commandHelp(fs, name, "--id A123456789")
+	commandHelp(fs, name,
+		"遮罩符合規則的台灣國民身分證字號，預設只保留末兩碼。\n支援單筆或 TXT／ZIP 批次處理；遇到無效字號會停止並回報錯誤。\n遮罩結果每行一筆，可能重複，僅供顯示保護，不可作為身分驗證。",
+		"--id A123456789")
 	var diagnostics bytes.Buffer
 	fs.SetOutput(&diagnostics)
 	id := fs.String("id", "", "需要遮罩的完整字號")

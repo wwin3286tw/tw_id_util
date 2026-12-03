@@ -108,9 +108,9 @@ func ExitCode(err error, stderr io.Writer) int {
 	return 1
 }
 
-func commandHelp(fs *flag.FlagSet, name, example string) {
+func commandHelp(fs *flag.FlagSet, name, description, example string) {
 	fs.Usage = func() {
-		fmt.Fprintf(fs.Output(), "使用方式：%s [選項]\n\n範例：\n  %s %s\n\n選項：\n", name, name, example)
+		fmt.Fprintf(fs.Output(), "用途：\n  %s\n\n使用方式：%s [選項]\n\n範例：\n  %s %s\n\n選項：\n", strings.ReplaceAll(description, "\n", "\n  "), name, name, example)
 		fs.PrintDefaults()
 	}
 }

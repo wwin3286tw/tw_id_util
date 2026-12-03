@@ -57,6 +57,8 @@ id-utils / idu
 ./bin/idu help count
 ```
 
+各子命令的 --help 依序顯示用途、使用方式、範例與選項，包含輸出形式及重要限制。
+
 無子命令時顯示該層說明；未知命令及無效參數回報非零狀態。說明選項以成功狀態結束。選項沿用 Go flag 慣例，`-id` 與 `--id` 均可，布林值 false 使用 `--show_status=false`；選項須在子命令之後，含 `*` 的樣式請加引號。
 
 ## generate

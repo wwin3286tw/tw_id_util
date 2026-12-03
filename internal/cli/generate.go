@@ -16,7 +16,9 @@ func RunGenerate(args []string, stdout, stderr io.Writer) error {
 
 func runGenerate(args []string, stdout, stderr io.Writer, name string) error {
 	fs := flag.NewFlagSet(name, flag.ContinueOnError)
-	commandHelp(fs, name, "--count 10 --output ids.zip")
+	commandHelp(fs, name,
+		"產生符合台灣國民身分證格式與檢查碼的字號，供測試資料使用。\n預設隨機產生 10 筆（可能重複）；--all 依序列舉全部組合，不重複。\n每行輸出一筆，可儲存為 TXT／ZIP；符合規則不代表已實際核發。",
+		"--count 10 --output ids.zip")
 	fs.SetOutput(stderr)
 	count := fs.Int("count", 10, "隨機產生筆數（可能重複）")
 	all := fs.Bool("all", false, "依序列舉所有符合規則的組合")
