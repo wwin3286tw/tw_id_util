@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"bytes"
@@ -10,9 +10,9 @@ import (
 	"github.com/wwin3286tw/tw_id_util/internal/identity"
 )
 
-func TestRun(t *testing.T) {
+func TestGenerateRun(t *testing.T) {
 	var out, stderr bytes.Buffer
-	if err := run([]string{"-count", "100", "-letter", "A", "-gender", "2"}, &out, &stderr); err != nil {
+	if err := RunGenerate([]string{"-count", "100", "-letter", "A", "-gender", "2"}, &out, &stderr); err != nil {
 		t.Fatal(err)
 	}
 	ids := strings.Fields(out.String())
@@ -25,15 +25,15 @@ func TestRun(t *testing.T) {
 		}
 	}
 	for _, args := range [][]string{{"-all", "-count", "1"}, {"-count", "-1"}, {"-letter", "a"}, {"-gender", "3"}, {"extra"}} {
-		if run(args, &out, &stderr) == nil {
+		if RunGenerate(args, &out, &stderr) == nil {
 			t.Fatal(args)
 		}
 	}
 }
 
-func TestSummary(t *testing.T) {
+func TestGenerateSummary(t *testing.T) {
 	var out, stderr bytes.Buffer
-	if err := run([]string{"-count", "25", "-progress", "-summary"}, &out, &stderr); err != nil {
+	if err := RunGenerate([]string{"-count", "25", "-progress", "-summary"}, &out, &stderr); err != nil {
 		t.Fatal(err)
 	}
 	ids := strings.Fields(out.String())
@@ -50,7 +50,7 @@ func TestSummary(t *testing.T) {
 	}
 	out.Reset()
 	stderr.Reset()
-	if err := run([]string{"-count", "0", "-summary"}, &out, &stderr); err != nil {
+	if err := RunGenerate([]string{"-count", "0", "-summary"}, &out, &stderr); err != nil {
 		t.Fatal(err)
 	}
 	if out.Len() != 0 || !strings.Contains(stderr.String(), "0 / 0 筆（100.00%）") {
@@ -58,14 +58,14 @@ func TestSummary(t *testing.T) {
 	}
 }
 
-func TestFailureAfterGeneration(t *testing.T) {
+func TestGenerateFailureAfterGeneration(t *testing.T) {
 	// Rename fails after ZIP closes: this must never be reported as completed.
 	path := filepath.Join(t.TempDir(), "out.zip")
 	if err := os.Mkdir(path, 0700); err != nil {
 		t.Fatal(err)
 	}
 	var out, stderr bytes.Buffer
-	err := run([]string{"-count", "1", "-output", path, "-summary"}, &out, &stderr)
+	err := RunGenerate([]string{"-count", "1", "-output", path, "-summary"}, &out, &stderr)
 	if err == nil || !strings.Contains(stderr.String(), "[摘要] 未完成") {
 		t.Fatal(err, stderr.String())
 	}

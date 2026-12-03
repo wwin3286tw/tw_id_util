@@ -33,7 +33,17 @@ jobs:
       - name: Check formatting
         run: test -z "$(gofmt -l cmd internal)"
       - name: Build
-        run: go build ./...
+        run: |
+          go build ./...
+          make build
+      - name: Smoke test unified CLI and alias
+        run: |
+          test -L bin/idu
+          test "$(./bin/id-utils identity count --id '*1****6789')" = 26000
+          test "$(./bin/idu identity count --id '*1****6789')" = 26000
+          test "$(./bin/idu identity mask --id A123456789)" = '********89'
+          test "$(./bin/idu identity check --id A123456789 --show_status=false)" = A123456789
+          test -z "$(./bin/idu identity generate --count 0)"
       - name: Test with race detector
         run: go test -race ./...
       - name: Vet

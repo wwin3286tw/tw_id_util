@@ -1,76 +1,105 @@
 # 使用說明
 
-以下範例假設已依 [README](../README.md) 建置所需工具。
+以下範例使用 `./bin/idu`，也可換成 `./bin/id-utils` 或 `go run ./cmd/id-utils`。目前 identity 群組處理台灣國民身分證字號。
 
-## 產生字號
+## 建置與安裝
 
-隨機模式預設產生 10 筆，可能重複；每筆最後一碼由前九碼計算。
+需要 Go 1.22 以上。Linux／macOS 執行 `make build`，會產生 `bin/id-utils` 和指向它的相對符號連結 `bin/idu`。
+
+若要放入個人的 PATH，可自行執行：
 
 ```bash
-./bin/gen_id
-./bin/gen_id -count 100 -output ids.txt
-./bin/gen_id -count 100 -letter A -gender 2 -output ids.zip
+mkdir -p "$HOME/.local/bin"
+install -m 755 bin/id-utils "$HOME/.local/bin/id-utils"
+ln -sfn id-utils "$HOME/.local/bin/idu"
+```
+
+請確認 `$HOME/.local/bin` 已在 PATH 中。此連結是執行檔的短名稱，不依賴互動式 shell alias。若系統不支援符號連結，直接將同一入口建置為短名稱即可，例如 Windows：
+
+```powershell
+go build -o bin/idu.exe ./cmd/id-utils
+.\bin\idu.exe identity count --id '*1****6789'
+```
+
+## 命令結構與說明
+
+```text
+id-utils / idu
+└── identity
+    ├── generate   隨機產生或完整列舉
+    ├── check      驗證與通配符查詢
+    ├── count      不列舉的組合數計算
+    └── mask       字號遮罩
+```
+
+```bash
+./bin/idu --help
+./bin/idu identity --help
+./bin/idu identity count --help
+./bin/idu help identity count
+```
+
+無子命令時顯示該層說明；未知命令及無效參數回報非零狀態。說明選項以成功狀態結束。選項沿用 Go flag 慣例，`-id` 與 `--id` 均可，布林值 false 使用 `--show_status=false`；選項須在子命令之後，含 `*` 的樣式請加引號。
+
+## identity generate
+
+```bash
+./bin/idu identity generate
+./bin/idu identity generate --count 100 --letter A --gender 2 --output ids.zip
+./bin/idu identity generate --all --letter A --gender 1 --output a1.zip --progress --summary
 ```
 
 | 選項 | 說明 |
 |---|---|
-| `-count` | 隨機產生筆數，預設 10；可為 0，不可為負數 |
-| `-all` | 依序列舉所有符合規則的字號，不重複 |
-| `-letter` | 限定單一大寫字母 A–Z；省略表示全部 |
-| `-gender` | 限定第二碼 1 或 2；預設 0 表示全部 |
-| `-output` | 輸出 `.txt` 或 `.zip`；省略則輸出終端 |
-| `-progress` | 每秒將進度寫入 stderr，預設關閉 |
-| `-summary` | 結束時將統計摘要寫入 stderr，預設關閉 |
-| `-help` | 顯示說明 |
+| `--count` | 隨機筆數，預設 10，可為 0，不可為負數 |
+| `--all` | 依序列舉符合規則的全部字號，不重複 |
+| `--letter` | 限定單一大寫字母 A–Z；省略表示全部 |
+| `--gender` | 限定第二碼 1 或 2；預設 0 表示全部 |
+| `--output` | 輸出 .txt／.zip，省略則輸出 stdout |
+| `--progress`、`--summary` | 顯示進度／結束摘要，預設關閉 |
 
-`-all` 不可與明確指定的 `-count` 同時使用。篩選條件同時適用於隨機及列舉模式。
+隨機模式可能重複，每筆最後一碼依前九碼計算。`--all` 與明確指定的 `--count` 不可並用；字母與性別篩選適用於兩種模式。
 
-```bash
-./bin/gen_id -all -letter A -gender 1 -output a1.zip
-./bin/gen_id -all -output ids.zip
-```
+列舉順序為字母 A–Z、第二碼 1–2、第 3–9 碼由 0000000 至 9999999，末碼直接計算。固定字母與性別共 1,000 萬筆，全範圍共 5.2 億筆，完整 TXT 為 5,720,000,000 bytes（5.72 GB，約 5.33 GiB）。壓縮大小與耗時依環境而異。
 
-列舉順序為字母 A–Z、第二碼 1–2、第 3–9 碼由 0000000 至 9999999，第 10 碼直接計算。固定字母和第二碼共有 1,000 萬筆，完整範圍共有 5.2 億筆。以每筆 10 個字元加 LF 換行計，完整 TXT 為 5,720,000,000 bytes（5.72 GB，約 5.33 GiB）。壓縮大小與執行時間依內容及環境而異。
-
-## 驗證與通配符查詢
+## identity check
 
 ```bash
-./bin/id_guess -id A123456789
-./bin/id_guess -id 'A123****89' -only_success
-./bin/id_guess -id '*12345678*' -show_status=false
-./bin/id_guess -id_file ids.txt -only_fail
-./bin/id_guess -id_file ids.zip -only_fail
+./bin/idu identity check --id A123456789
+./bin/idu identity check --id '*12345678*' --show_status=false
+./bin/idu identity check --id_file ids.zip --only_fail --summary
 ```
 
 | 選項 | 說明 |
 |---|---|
-| `-id` | 單一字號或含 `*` 的十碼樣式 |
-| `-id_file` | 逐行讀取 `.txt` 或 `.zip` 內的 `ids.txt` |
-| `-count_only` | 只輸出符合規則的完整字號數，不列舉 |
-| `-only_success` | 只輸出成功結果 |
-| `-only_fail` | 只輸出失敗結果；與 `-only_success` 並用時優先 |
-| `-show_status` | 預設 true；設為 false 時只輸出字號 |
-| `-progress` | 每秒將進度寫入 stderr，預設關閉 |
-| `-summary` | 結束時將統計摘要寫入 stderr，預設關閉 |
-| `-help` | 顯示說明 |
+| `--id` | 單一完整字號或含 * 的十碼樣式 |
+| `--id_file` | 逐行讀取 .txt／.zip，與 --id 擇一 |
+| `--only_success` | 只輸出成功結果 |
+| `--only_fail` | 只輸出失敗結果；與 only_success 並用時優先 |
+| `--show_status` | 預設 true；false 時只輸出字號 |
+| `--progress`、`--summary` | 顯示進度／結束摘要，預設關閉 |
 
-`-id` 和 `-id_file` 必須擇一。含 `*` 的樣式請加引號，以免被 shell 展開。
+首碼的 * 展開為 A–Z、第二碼為 1–2，其餘為數字；末碼直接計算並比對指定值。無通配符時顯示驗證結果；有通配符時逐筆列出符合結果，沒有符合結果才將原樣式列為失敗。only_fail 不會列出每個被淘汰的候選。
 
-通配符依位置展開：首碼 A–Z、第二碼 1–2，其餘為數字。末碼直接計算並與指定值比對。結果逐筆輸出，完整未知樣式仍會產生大量資料。
+通配符格式錯誤時停止並回報錯誤，檔案內容錯誤包含行號。無通配符的錯誤字號顯示驗證失敗。
 
-無通配符的字號直接顯示驗證結果；有通配符時列出所有符合規則的字號，沒有符合結果才將原樣式列為失敗。`-only_fail` 不會列出被淘汰的每個候選號碼。通配符樣式格式錯誤時回報錯誤並停止；檔案錯誤訊息會包含行號。
-
-## 直接計算組合數
+## identity count
 
 ```bash
-./bin/id_guess -id '*1****6789' -count_only
+./bin/idu identity count --id '*1****6789'
 # 26000
-./bin/id_guess -id '**********' -count_only
+./bin/idu identity count --id '**********'
 # 520000000
-./bin/id_guess -id_file patterns.zip -count_only -summary
+./bin/idu identity count --id_file patterns.zip --summary
 ```
 
-`-count_only` 使用檢查碼餘數的動態規劃，不展開候選字號。每筆輸入在 stdout 輸出一行純數字，沒有樣式、狀態標籤或合計行；`-show_status` 不影響這個模式。不能與 `-only_success` 或 `-only_fail` 同時啟用。
+| 選項 | 說明 |
+|---|---|
+| `--id` | 單一完整字號或含 * 的十碼樣式 |
+| `--id_file` | 逐行讀取 .txt／.zip，與 --id 擇一 |
+| `--progress`、`--summary` | 顯示進度／結束摘要，預設關閉 |
+
+使用檢查碼餘數的動態規劃，完全不展開候選。每筆輸入在 stdout 輸出一行純數字，沒有樣式、狀態標籤或合計行。count 不接受 only_success、only_fail、show_status 或 count_only 選項。
 
 | 樣式 | 條件 | 符合規則的完整字號數 |
 |---|---|---:|
@@ -82,81 +111,77 @@
 | `A123456789` | 完整且檢查碼正確 | 1 |
 | `A123456788` | 格式正確但檢查碼錯誤 | 0 |
 
-計算的是每個樣式下不重複的**完整十碼字號**，不是去重後的末四碼數量，也不是已核發人數。多行樣式各自計算，重複行會重複輸出，相互重疊的樣式不做聯集去重。格式錯誤（包含空行、非十碼或第二碼不合法）回報錯誤並停止；這與一般驗證模式將無通配符的錯誤字號列為驗證失敗不同。
+計算每個樣式內不重複的完整十碼字號，不是末四碼去重數，也不是已核發人數或安全評分。多行各自計算，重複行重複輸出，相互重疊樣式不做聯集去重。格式錯誤（含空行、非十碼或第二碼不合法）回報錯誤並停止。
 
-此模式仍支援 `-progress` 與 `-summary`：一般字號及有符合／無符合樣式照常統計，符合字號計數為樣式計算結果之和（可能跨行重複）。由於沒有列舉，已檢查候選恆為 0；輸出筆數是數字結果行數。
-
-## 字號遮罩
+## identity mask
 
 ```bash
-./bin/id_mask -id A123456789
+./bin/idu identity mask --id A123456789
 # ********89
-./bin/id_mask -id A123456789 -keep_last 0
+./bin/idu identity mask --id A123456789 --keep_last 0
 # **********
-./bin/id_mask -id_file ids.txt -output masked.zip
-./bin/id_mask -id_file ids.zip -output masked.txt -keep_last 4
+./bin/idu identity mask --id_file ids.zip --output masked.txt --keep_last 4
 ```
 
 | 選項 | 說明 |
 |---|---|
-| `-id` | 單一完整且符合規則的字號 |
-| `-id_file` | 逐行讀取 `.txt` 或 `.zip` 內的 `ids.txt` |
-| `-keep_last` | 保留末尾 0–4 碼；預設 2，其餘字元全部替換為 `*` |
-| `-output` | 寫入 `.txt` 或 `.zip`；省略則寫入 stdout |
-| `-help` | 顯示說明 |
+| `--id` | 單一完整且符合規則的字號 |
+| `--id_file` | 逐行讀取 .txt／.zip，與 --id 擇一 |
+| `--keep_last` | 保留末尾 0–4 碼，預設 2，其餘全部替換為 * |
+| `--output` | 輸出 .txt／.zip，省略則輸出 stdout |
 
-`-id` 與 `-id_file` 擇一；不支援通配符輸入、不自動轉大寫，也不對無效字號做部分遮罩。遇到格式、檢查碼或空行錯誤時立即停止，錯誤訊息不包含該行原始字號；檔案內容錯誤會顯示行號。參數解析錯誤使用通用訊息，避免回顯意外放入參數的原始字號。檔案系統錯誤仍可能顯示路徑。
+不接受通配符輸入、不自動轉大寫，也不遮罩無效字號。遇到格式、檢查碼或空行錯誤時停止，錯誤訊息不含該行原始字號；檔案內容錯誤顯示行號。參數解析錯誤使用通用訊息，避免回顯誤放在參數中的字號；檔案系統錯誤仍可能顯示路徑。
 
-輸入與輸出必須為不同檔案，既存的符號連結與硬連結別名也會拒絕。檔案輸出採暫存檔方式，全部處理成功後才發布；失敗時既存目標維持原內容。stdout 為串流輸出，失敗前可能已輸出部分遮罩結果。ZIP 輸出依共用格式，內含 `ids.txt`。遮罩後內容通常不再是完整字號，不能直接當作 `id_mask` 的輸入。
+輸入與輸出必須為不同檔案，既存的硬連結／符號連結別名也會拒絕。檔案輸出全部成功後才發布，失敗時既存目標不變；stdout 失敗前可能已輸出部分遮罩結果。遮罩通常不再是完整字號，不能直接當作 mask 輸入。
 
-遮罩不去重，兩個不同字號可產生相同遮罩文字。它只提供顯示保護，不代表去識別化或安全認證；保留越多碼，洩漏的資訊越多。`id_mask` 目前不提供 `-progress`／`-summary`。
+遮罩不去重，不同字號可以產生相同文字；它只提供顯示保護，不代表去識別化或安全認證。mask 不提供 progress／summary。
 
 ## 檔案行為
 
-- TXT 使用每行一筆及 LF 換行；ZIP 固定包含一個 `ids.txt`，使用 Deflate 壓縮並支援 ZIP64。
-- 產生與讀取皆串流處理，不將所有號碼載入記憶體，也不先建立完整的未壓縮檔案。
-- 寫入檔案時先在目標目錄建立暫存檔，完成寫入與關閉後才重新命名；成功時取代同名目標，失敗時清除暫存檔。強制終止程序可能留下暫存檔。
-- ZIP 讀取不解壓到磁碟。缺少或包含重複的 `ids.txt`、ZIP 損壞、讀寫失敗，均以非零狀態結束。串流讀取損壞 ZIP 時，可能在偵測錯誤前已輸出部分結果。
-- 第一版支援 TXT／ZIP 建立與讀取。更新資料時重新產生檔案；不提供壓縮檔內單筆修改，也未支援 7z。
-
+- TXT 每行一筆，輸出使用 LF，輸入接受 LF／CRLF。
+- ZIP 固定包含一個 ids.txt，使用 Deflate 並支援 ZIP64；讀取不解壓至磁碟，缺少或重複 ids.txt、壓縮資料損壞均回報錯誤。
+- 產生與讀取採串流，不累積全部結果，也不先建立完整未壓縮檔案。
+- 檔案輸出先在目標目錄建立暫存檔，緩衝寫出與壓縮關閉成功後再重新命名；成功時取代同名目標，失敗時清除暫存檔。強制終止可能留下暫存檔。
+- 讀取損壞檔案時，可能在偵測錯誤前已輸出部分結果。
+- 更新資料須重新產生檔案，未提供壓縮檔內單筆修改或 7z。
 
 ## 進度與摘要
 
-`gen_id` 與 `id_guess` 均提供 `-progress` 與 `-summary`，可分開或同時使用；預設皆為 false。
+generate、check、count 支援 progress／summary，預設關閉，訊息只寫入 stderr。進度每秒新增一行；開啟 summary 時結束輸出摘要，只開 progress 時結束輸出最後進度。工作不足一秒仍顯示最終狀態。
 
-```bash
-./bin/gen_id -all -letter A -gender 1 -output a1.zip -progress -summary
-./bin/id_guess -id_file a1.zip -only_fail -progress -summary
-# stdout 只保留結果；stderr 儲存進度、摘要及錯誤
-./bin/id_guess -id 'A123****89' -show_status=false -progress -summary > matches.txt 2> progress.log
-```
+generate 顯示已產生、總筆數、百分比、輸出、耗時與平均速度。零筆結束視為 100%。完成狀態等待 stdout 緩衝寫出，或輸出檔案寫出、ZIP 關閉與重新命名成功；中途顯示 100% 只代表字號已產生完。
 
-進度每秒以新的一行顯示。`-summary` 會在結束時輸出摘要；若只開啟 `-progress`，則結束時輸出最後一筆進度。即使工作不足一秒，也會顯示最終狀態。
-
-### 產生器
-
-顯示已產生筆數、總筆數、百分比、輸出筆數、耗時及平均產生速度。總筆數依 `-count` 或 `-all` 的字母／性別篩選計算；零筆工作結束時視為 100%。
-
-完成狀態會等 stdout 緩衝寫出，或輸出檔案完成緩衝寫出、ZIP 關閉與重新命名後才顯示。進度中的 100% 只表示號碼已產生完畢，當時可能仍在完成檔案寫入。
-
-### 驗證器
+check／count 的統計定義：
 
 | 計數 | 定義 |
 |---|---|
-| 輸入 | 已讀取並開始處理的行數；`-id` 視為一筆 |
-| 一般字號成功／失敗 | 不含 `*` 的輸入，依格式與檢查碼判定 |
-| 樣式 | 含 `*` 的輸入筆數 |
+| 輸入 | 已開始處理的行數；--id 視為一筆 |
+| 一般字號成功／失敗 | 不含 * 的輸入之檢查結果 |
+| 樣式 | 含 * 的輸入筆數 |
 | 有符合／無符合 | 已完整處理的樣式是否有符合字號 |
-| 已檢查候選 | 通配符展開後已檢查的前九碼組合數；包含不符指定末碼者 |
-| 符合字號 | 通配符展開後通過檢查的字號數；不含一般字號成功筆數 |
-| 輸出 | 通過篩選且寫入輸出緩衝區的結果行數 |
+| 已檢查候選 | check 已檢查的前九碼組合，包括不符指定末碼者 |
+| 符合字號 | 樣式符合結果之和，不含一般字號成功筆數，可能跨行重複 |
+| 輸出 | 被篩選及寫入器接受的結果行數，可能尚在緩衝區 |
 
-進度另顯示耗時、平均輸入速度及平均候選檢查速度。檔案不預掃描取得總行數，也不顯示百分比。單行大型通配符樣式處理期間，候選計數仍會更新。
+check 的篩選只影響輸出計數。count 不列舉，候選恆為 0，輸出筆數為數字結果行數。檔案不預掃描，因此沒有完成百分比；check 的大型單行樣式處理時仍持續更新候選數。顯示平均輸入／候選速度，不做跨行去重。check 的空行視為失敗字號，count 的空行視為格式錯誤，空檔案則都是零筆輸入。
 
-`-only_success`、`-only_fail` 不影響驗證統計，只影響輸出計數。若同一字號由不同輸入重複出現，會分別計數，不做跨輸入去重。空行視為一般字號驗證失敗；空檔案則是零筆輸入。
+處理失敗時標為未完成，保留已累積計數並回報非零狀態；數字不代表資料已成功保存。失敗樣式可能只累積部分候選／符合結果，尚未歸入有符合／無符合。參數解析或驗證失敗在統計開始前，只顯示錯誤。強制終止無法保證最後摘要；診斷寫入失敗也回報非零狀態。
 
-### 錯誤與計數限制
+## 舊版遷移
 
-處理失敗時，摘要／最後進度標為「未完成」，保留已累積的統計，錯誤仍以非零狀態回報。參數解析或參數驗證失敗發生於統計開始前，只顯示錯誤，不顯示摘要。強制終止程序無法保證輸出最後摘要。
+| 舊命令 | 主要新命令 |
+|---|---|
+| gen_id | idu identity generate |
+| id_guess | idu identity check |
+| id_guess --count_only | idu identity count（移除 count_only 選項） |
+| id_mask | idu identity mask |
 
-「已產生／輸出」計算的是被寫入器接受的資料，可能仍在緩衝區中；未完成工作中的數字不代表資料已成功保存。中途失敗的樣式可能只累積部分候選和符合結果，尚未歸入有符合／無符合。統計診斷本身若寫入失敗，也會回報非零狀態。
+舊 cmd/gen_id、cmd/id_guess、cmd/id_mask 仍可建置，僅呼叫 internal/cli 的共用實作。舊單連字號選項照常使用。check 也保留 count_only 作為相容選項；新操作建議使用獨立 count 子命令。
+
+```bash
+go build -o bin/gen_id ./cmd/gen_id
+go build -o bin/id_guess ./cmd/id_guess
+go build -o bin/id_mask ./cmd/id_mask
+```
+
+GitHub 儲存庫仍為 wwin3286tw/tw_id_util，Go module 路徑相同；本次更名的是主要執行檔與 CLI 介面。

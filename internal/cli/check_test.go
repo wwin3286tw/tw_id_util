@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"bytes"
@@ -12,7 +12,7 @@ import (
 	"github.com/wwin3286tw/tw_id_util/internal/idfile"
 )
 
-func TestRun(t *testing.T) {
+func TestCheckRun(t *testing.T) {
 	for _, tc := range []struct {
 		args []string
 		want string
@@ -23,7 +23,7 @@ func TestRun(t *testing.T) {
 		{[]string{"-id", "A123456788", "-only_success", "-only_fail", "-show_status=false"}, "A123456788\n"},
 	} {
 		var out, stderr bytes.Buffer
-		if err := run(tc.args, &out, &stderr); err != nil {
+		if err := RunCheck(tc.args, &out, &stderr); err != nil {
 			t.Fatal(err)
 		}
 		if out.String() != tc.want {
@@ -31,7 +31,7 @@ func TestRun(t *testing.T) {
 		}
 	}
 	var out bytes.Buffer
-	if err := run([]string{"-id", "*12345678*", "-show_status=false"}, &out, &out); err != nil {
+	if err := RunCheck([]string{"-id", "*12345678*", "-show_status=false"}, &out, &out); err != nil {
 		t.Fatal(err)
 	}
 	if len(strings.Fields(out.String())) != 26 {
@@ -39,7 +39,7 @@ func TestRun(t *testing.T) {
 	}
 }
 
-func TestSummaryAndOutputFilters(t *testing.T) {
+func TestCheckSummaryAndOutputFilters(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "input.txt")
 	if err := os.WriteFile(path, []byte("A123456789\nA123456788\n*12345678*\nA*00000000\n"), 0600); err != nil {
 		t.Fatal(err)
@@ -50,13 +50,13 @@ func TestSummaryAndOutputFilters(t *testing.T) {
 			args = append(args, filter)
 		}
 		var plain, plainErr, out, stderr bytes.Buffer
-		if err := run(args, &plain, &plainErr); err != nil {
+		if err := RunCheck(args, &plain, &plainErr); err != nil {
 			t.Fatal(err)
 		}
 		if plainErr.Len() != 0 {
 			t.Fatal(plainErr.String())
 		}
-		if err := run(append(args, "-progress", "-summary"), &out, &stderr); err != nil {
+		if err := RunCheck(append(args, "-progress", "-summary"), &out, &stderr); err != nil {
 			t.Fatal(err)
 		}
 		if out.String() != plain.String() {
@@ -70,13 +70,13 @@ func TestSummaryAndOutputFilters(t *testing.T) {
 	}
 }
 
-func TestEmptyAndFailedSummary(t *testing.T) {
+func TestCheckEmptyAndFailedSummary(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "empty.txt")
 	if err := os.WriteFile(path, nil, 0600); err != nil {
 		t.Fatal(err)
 	}
 	var out, stderr bytes.Buffer
-	if err := run([]string{"-id_file", path, "-summary"}, &out, &stderr); err != nil {
+	if err := RunCheck([]string{"-id_file", path, "-summary"}, &out, &stderr); err != nil {
 		t.Fatal(err)
 	}
 	if out.Len() != 0 || !strings.Contains(stderr.String(), "輸入 0 筆") {
@@ -87,18 +87,18 @@ func TestEmptyAndFailedSummary(t *testing.T) {
 	}
 	out.Reset()
 	stderr.Reset()
-	err := run([]string{"-id_file", path, "-summary"}, &out, &stderr)
+	err := RunCheck([]string{"-id_file", path, "-summary"}, &out, &stderr)
 	if err == nil || !strings.Contains(err.Error(), "第 2 行") || !strings.Contains(stderr.String(), "[摘要] 未完成") || !strings.Contains(stderr.String(), "輸入 2 筆") {
 		t.Fatal(err, stderr.String())
 	}
 }
 
-func TestCountOnly(t *testing.T) {
+func TestCheckCountOnly(t *testing.T) {
 	for _, tc := range []struct{ pattern, want string }{
 		{"*1****6789", "26000\n"}, {"**********", "520000000\n"}, {"A123456789", "1\n"}, {"A123456788", "0\n"},
 	} {
 		var out, stderr bytes.Buffer
-		if err := run([]string{"-id", tc.pattern, "-count_only", "-summary"}, &out, &stderr); err != nil {
+		if err := RunCheck([]string{"-id", tc.pattern, "-count_only", "-summary"}, &out, &stderr); err != nil {
 			t.Fatal(err)
 		}
 		if out.String() != tc.want {
@@ -110,7 +110,7 @@ func TestCountOnly(t *testing.T) {
 	}
 	for _, filter := range []string{"-only_success", "-only_fail"} {
 		var out, stderr bytes.Buffer
-		if err := run([]string{"-id", "**********", "-count_only", filter}, &out, &stderr); err == nil {
+		if err := RunCheck([]string{"-id", "**********", "-count_only", filter}, &out, &stderr); err == nil {
 			t.Fatal("accepted incompatible filter")
 		}
 		if out.Len() != 0 {
@@ -122,7 +122,7 @@ func TestCountOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out, stderr bytes.Buffer
-	if err := run([]string{"-id_file", path, "-count_only", "-show_status=false"}, &out, &stderr); err != nil {
+	if err := RunCheck([]string{"-id_file", path, "-count_only", "-show_status=false"}, &out, &stderr); err != nil {
 		t.Fatal(err)
 	}
 	if out.String() != "26000\n0\n26000\n" || stderr.Len() != 0 {

@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"bytes"
@@ -13,7 +13,7 @@ import (
 	"github.com/wwin3286tw/tw_id_util/internal/idfile"
 )
 
-func TestSingleAndPrivateErrors(t *testing.T) {
+func TestMaskSingleAndPrivateErrors(t *testing.T) {
 	for _, tc := range []struct {
 		args []string
 		want string
@@ -23,7 +23,7 @@ func TestSingleAndPrivateErrors(t *testing.T) {
 		{[]string{"-id", "A123456789", "-keep_last", "4"}, "******6789\n"},
 	} {
 		var out, stderr bytes.Buffer
-		if err := run(tc.args, &out, &stderr); err != nil {
+		if err := RunMask(tc.args, &out, &stderr); err != nil {
 			t.Fatal(err)
 		}
 		if out.String() != tc.want || stderr.Len() != 0 {
@@ -35,7 +35,7 @@ func TestSingleAndPrivateErrors(t *testing.T) {
 		{"-A123456789"}, {"A123456789"}, {"-id", "A123456789", "-id_file", "x.txt"},
 	} {
 		var out, stderr bytes.Buffer
-		err := run(args, &out, &stderr)
+		err := RunMask(args, &out, &stderr)
 		if err == nil {
 			t.Fatal("accepted invalid args")
 		}
@@ -46,12 +46,12 @@ func TestSingleAndPrivateErrors(t *testing.T) {
 		}
 	}
 	var out, stderr bytes.Buffer
-	if err := run([]string{"-help"}, &out, &stderr); !errors.Is(err, flag.ErrHelp) || !strings.Contains(stderr.String(), "-keep_last") {
+	if err := RunMask([]string{"-help"}, &out, &stderr); !errors.Is(err, flag.ErrHelp) || !strings.Contains(stderr.String(), "-keep_last") {
 		t.Fatal(err, stderr.String())
 	}
 }
 
-func TestFilesAndAtomicFailure(t *testing.T) {
+func TestMaskFilesAndAtomicFailure(t *testing.T) {
 	for _, inExt := range []string{".txt", ".zip"} {
 		for _, outExt := range []string{".txt", ".zip"} {
 			dir := t.TempDir()
@@ -62,7 +62,7 @@ func TestFilesAndAtomicFailure(t *testing.T) {
 				t.Fatal(err)
 			}
 			var out, stderr bytes.Buffer
-			if err := run([]string{"-id_file", input, "-output", output}, &out, &stderr); err != nil {
+			if err := RunMask([]string{"-id_file", input, "-output", output}, &out, &stderr); err != nil {
 				t.Fatal(err)
 			}
 			var lines []string
@@ -72,7 +72,7 @@ func TestFilesAndAtomicFailure(t *testing.T) {
 			if strings.Join(lines, "\n") != "********89\n********14" || out.Len() != 0 || stderr.Len() != 0 {
 				t.Fatal(lines)
 			}
-			if err := run([]string{"-id_file", input, "-output", input}, &out, &stderr); err == nil {
+			if err := RunMask([]string{"-id_file", input, "-output", input}, &out, &stderr); err == nil {
 				t.Fatal("accepted same path")
 			}
 			// Invalid input must leave an existing output untouched and omit raw IDs.
@@ -83,7 +83,7 @@ func TestFilesAndAtomicFailure(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			err = run([]string{"-id_file", input, "-output", output}, &out, &stderr)
+			err = RunMask([]string{"-id_file", input, "-output", output}, &out, &stderr)
 			if err == nil || !strings.Contains(err.Error(), "第 2 行") || strings.Contains(err.Error(), "A12345678") {
 				t.Fatal(err)
 			}
@@ -98,14 +98,14 @@ func TestFilesAndAtomicFailure(t *testing.T) {
 type brokenWriter struct{}
 
 func (brokenWriter) Write([]byte) (int, error) { return 0, io.ErrClosedPipe }
-func TestOutputError(t *testing.T) {
+func TestMaskOutputError(t *testing.T) {
 	var stderr bytes.Buffer
-	if err := run([]string{"-id", "A123456789"}, brokenWriter{}, &stderr); !errors.Is(err, io.ErrClosedPipe) {
+	if err := RunMask([]string{"-id", "A123456789"}, brokenWriter{}, &stderr); !errors.Is(err, io.ErrClosedPipe) {
 		t.Fatal(err)
 	}
 }
 
-func TestInputAliasRejected(t *testing.T) {
+func TestMaskInputAliasRejected(t *testing.T) {
 	dir := t.TempDir()
 	input := filepath.Join(dir, "input.txt")
 	output := filepath.Join(dir, "alias.txt")
@@ -117,7 +117,7 @@ func TestInputAliasRejected(t *testing.T) {
 		t.Skip("hard links unavailable")
 	}
 	var out, stderr bytes.Buffer
-	if err := run([]string{"-id_file", input, "-output", output}, &out, &stderr); err == nil {
+	if err := RunMask([]string{"-id_file", input, "-output", output}, &out, &stderr); err == nil {
 		t.Fatal("accepted alias")
 	}
 	after, err := os.ReadFile(input)
