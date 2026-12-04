@@ -158,40 +158,42 @@ send:
 	return result, nil
 }
 func compute(ctx context.Context, c Config, cs Case, f fixture) (Counts, error) {
-	return parallel(ctx, c.Records, cs.EffectiveWorkers, func(ctx context.Context, start, end int) (Counts, error) {
-		var result Counts
-		if err := ctx.Err(); err != nil {
-			return result, err
-		}
-		if cs.Mode == "generate" {
-			err := generateBatch(ctx, start, end, func(string) error { result.Processed++; return nil })
-			return result, err
-		}
-		for i := start; i < end; i++ {
-			result.Processed++
-			switch cs.Mode {
-			case "verify":
-				if identity.Valid(f.verify[i]) {
-					result.Valid++
-				} else {
-					result.Invalid++
-				}
-			case "count":
-				n, err := identity.Count(patterns[i%len(patterns)])
-				if err != nil {
-					return result, err
-				}
-				result.Value += n
-			case "mask":
-				s, err := identity.Mask(f.ids[i], 2)
-				if err != nil {
-					return result, err
-				}
-				result.Value += uint64(len(s))
+	return parallel(ctx, c.Records, cs.EffectiveWorkers, func(ctx context.Context, start, end int) (Counts, error) { return computeRange(ctx, cs, f, start, end) })
+}
+
+func computeRange(ctx context.Context, cs Case, f fixture, start, end int) (Counts, error) {
+	var result Counts
+	if err := ctx.Err(); err != nil {
+		return result, err
+	}
+	if cs.Mode == "generate" {
+		err := generateBatch(ctx, start, end, func(string) error { result.Processed++; return nil })
+		return result, err
+	}
+	for i := start; i < end; i++ {
+		result.Processed++
+		switch cs.Mode {
+		case "verify":
+			if identity.Valid(f.verify[i]) {
+				result.Valid++
+			} else {
+				result.Invalid++
 			}
+		case "count":
+			n, err := identity.Count(patterns[i%len(patterns)])
+			if err != nil {
+				return result, err
+			}
+			result.Value += n
+		case "mask":
+			s, err := identity.Mask(f.ids[i], 2)
+			if err != nil {
+				return result, err
+			}
+			result.Value += uint64(len(s))
 		}
-		return result, nil
-	})
+	}
+	return result, nil
 }
 func checkCounts(c Config, cs Case, got Counts, f fixture) error {
 	if got.Processed != c.Records {

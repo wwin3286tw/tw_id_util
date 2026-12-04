@@ -40,7 +40,13 @@ go run ./cmd/id-utils count --id '*1****6789'
 ./bin/idu benchmark --mode all --workers 1,2,4 --format both --report json --output benchmark.json
 ```
 
-預設 quick 只測 CPU。可測產生、驗證、計數、遮罩、磁碟讀寫及多 worker pipeline；相同總工作量比較，檔案會回讀驗證並預設清理。測試中的並行處理不會改變既有命令行為。完整說明見 [效能測試](docs/benchmark.md)。
+要只跑一組、讓 CPU 工作至少持續一秒：
+
+```bash
+./bin/idu benchmark --mode count --workers auto --records 1000000 --min_duration 1s --baseline=false --repeat 1 --warmup 0
+```
+
+此模式持續提供 CPU 工作，但不保證作業系統顯示 100% 使用率。預設 quick 只測 CPU。可測產生、驗證、計數、遮罩、磁碟讀寫及多 worker pipeline；相同總工作量比較，檔案會回讀驗證並預設清理。測試中的並行處理不會改變既有命令行為。完整說明見 [效能測試](docs/benchmark.md)。
 
 ## 直接輸入 idu（安裝）
 

@@ -54,6 +54,8 @@ jobs:
         run: |
           ./bin/idu benchmark --mode all --records 2003 --workers 1,2 --format both --layout sharded --repeat 1 --warmup 0 --sync end --report json --output "$RUNNER_TEMP/benchmark.json"
           python3 -c 'import json,sys; r=json.load(open(sys.argv[1])); assert r["status"] == "complete"; assert len(r["results"]) == 20; assert all(s["counts"]["processed"] == 2003 for x in r["results"] for s in x["samples"])' "$RUNNER_TEMP/benchmark.json"
+          ./bin/idu benchmark --mode count --records 2003 --workers 2 --baseline=false --min_duration 15ms --repeat 1 --warmup 0 --report json --output "$RUNNER_TEMP/benchmark-duration.json"
+          python3 -c 'import json,sys; r=json.load(open(sys.argv[1])); assert r["schema_version"] == 2; assert r["measurement"] == "minimum-duration"; assert r["config"]["workers"] == [2]; assert len(r["results"]) == 1; assert r["results"][0]["samples"][0]["seconds"] >= 0.015' "$RUNNER_TEMP/benchmark-duration.json"
           go test ./internal/identity ./internal/idfile -run '^$' -bench . -benchtime=1x
       - name: Test with race detector
         run: go test -race ./...

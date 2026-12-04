@@ -22,6 +22,25 @@ make build
 
 本機已完成五次基準與 profile，結果見 [基準紀錄](benchmark-baseline.md)。
 
+## 至少持續一秒的 CPU 工作
+
+```bash
+./bin/idu benchmark --mode count --workers auto --records 1000000 \
+  --min_duration 1s --baseline=false --repeat 1 --warmup 0
+```
+
+這個範例只跑 auto 所選的 worker 組、不自動加入單 worker 基準，也不暖身；正式一輪會持續工作至少一秒。workers 在同一輪只建立一次，全部準備好後才開始最短工作時間，各自重複固定資料分區，沒有每圈重建 worker 或等待其他 worker 的同步屏障。
+
+目的是持續提供 CPU 工作，不能保證作業系統顯示恰好 100%；排程、CPU 配額、其他程序及可用 CPU 都會影響。auto 使用 GOMAXPROCS；實際 worker 數仍受資料批次數限制，想啟動全部 workers 時請提供足夠 records（例如上述一百萬筆）。
+
+--min_duration 僅支援 quick／generate／verify／count／mask，範圍 0–10m；0 為原本的固定筆數模式。disk／read／pipeline／all 會拒絕非零 min_duration。此值適用於每個案例的每次暖身及正式輪次，不是整趟 benchmark 的總時間。
+
+時間模式中 records 代表固定資料集大小及至少一次完整處理量，實際完成量可能超過它。各 worker 完成自己整個分區後才檢查時間，因此可能超過指定時間；generate 會重複相同範圍，processed 不等於不重複的字號數。
+
+CPU workers 的分區完整圈數寫入每輪 JSON 的 worker_passes，並在計時外核對實際工作量及驗證／計數結果。Ctrl+C 仍可中止；如累積計數超出可表示範圍會回報錯誤，請縮短時間。
+
+--baseline=false 只關閉自動加入 1；如果 workers 明確包含 1，仍能用它比較。指定一組 auto 並關閉基準時，加速比與效率顯示 N/A，因為沒有單 worker 參考值。all 的單檔 disk／read 固定使用一個 writer／reader，不受這個旗標影響。
+
 ## 模式
 
 | --mode | 工作內容 |
@@ -40,8 +59,10 @@ make build
 
 | 選項 | 預設 | 說明 |
 |---|---|---|
-| --records | 100000 | 每組每輪的總筆數／查詢次數，1–1000000 |
-| --workers | 1 | 正整數清單或 auto，例如 1,2,4；去重並加入 1 作基準 |
+| --records | 100000 | 每組每輪的總筆數／查詢次數，1–1000000；時間模式為固定資料集大小 |
+| --workers | 1 | 正整數清單或 auto，例如 1,2,4；去重，是否加入 1 由 baseline 決定 |
+| --baseline | true | 自動加入單 worker；false 只保留明確指定的 workers |
+| --min_duration | 0s | 每輪 CPU 工作至少持續多久，0–10m；例如 1s |
 | --repeat | 3 | 正式輪數，1–20；正式比較建議至少 5 |
 | --warmup | 1 | 暖身輪數，0–5，不列入結果 |
 | --format | txt | txt／zip／both，僅有檔案的模式適用 |
@@ -59,7 +80,7 @@ workers 上限 256，且不可超過 records。純運算與 pipeline 每批最�
 
 ## 資料與量測範圍
 
-- 所有 worker 組使用相同總工作量，並非每個 worker 各處理 records 筆。相同輪次以旋轉順序交錯執行各案例，完整執行次序見 JSON 的 sequence。
+- 固定筆數模式的所有 worker 組使用相同總工作量，並非每個 worker 各處理 records 筆；時間模式按實際完成量比較。相同輪次以旋轉順序交錯執行各案例，完整執行次序見 JSON 的 sequence。
 - generate／pipeline 使用既有 Match 邏輯的前綴批次列舉，最大一百萬筆；不測 identity.Random 的速度。隨機產生的 microbenchmark 另列於下方。
 - verify 的 mixed 每 20 筆有一筆檢查碼錯誤、一筆格式錯誤，其餘有效；不足一個循環按順序取樣，報告列實際有效／無效數。
 - count 循環樣式為 `**********`、`*1****6789`、`A123456789`、`A*00000000`，答案分別為 520000000、26000、1、0；顯示 queries/s，不把推算的可能數當作逐筆處理數。
@@ -71,11 +92,11 @@ workers 上限 256，且不可超過 records。純運算與 pipeline 每批最�
 
 ## 報告與單位
 
-文字報告分成時間／吞吐量、配置／正確性及 I/O 三個表，避免所有欄位擠在同一列。JSON 包含 schema_version、環境、有效設定、每輪結果與各組 min／median／max。
+文字報告分成時間／吞吐量、配置／正確性及 I/O 三個表，避免所有欄位擠在同一列。JSON schema_version 為 2，包含 measurement（fixed-records／minimum-duration）、環境、有效設定、每輪結果與各組 min／median／max。
 
-- IDs/s 為字號數除以時間；count 用 queries/s。
+- IDs/s 為實際完成字號數除以時間；count 用 queries/s。時間模式的 median_rate 是每輪實際吞吐量的中位數，並非 records 除以中位數時間；文字報告另列各輪 processed 及 worker_passes。
 - raw MB/s 使用未壓縮 bytes，1 MB = 1000000 bytes；output/raw 是實際檔案大小除以原始大小。
-- speedup 為相同 mode／case／format／layout／sync 的單 worker 中位數除以本組中位數；efficiency 為 speedup 除以實際 worker 數。
+- 固定筆數的 speedup 為相同條件的單 worker 中位數時間除以本組中位數時間；時間模式改用本組每輪吞吐量的中位數除以單 worker 吞吐量的中位數。efficiency 為 speedup 除以實際 worker 數，不能用來表示 CPU 使用率。
 - 任一樣本短於 1 ms，就標示樣本過短且不計算該組加速比。缺少有效基準時為 N/A／JSON null，沒有超線性加速或最低速度的通過門檻。
 - allocated_bytes、allocations 是每輪 runtime 計數差值，包含 worker、管理與可能的背景配置，不是 peak heap／RSS。文字表顯示每輪平均，不是每筆字號的 B/op。
 - valid／invalid 僅於 verify／read 有意義；value 為 count 答案總和，或 mask 結果長度總和。generate 正確性依既有函式測試、預期筆數及 pipeline 回讀驗證，不把未逐筆驗證的結果列為 valid。

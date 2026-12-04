@@ -34,12 +34,15 @@ func Run(ctx context.Context, c Config, progress io.Writer) (report Report, err 
 			}
 		}
 	}
-	report = Report{SchemaVersion: 1, Status: "complete", Config: c, SyncScope: "file-before-close-and-rename; directory not synced", Environment: Environment{GoVersion: runtime.Version(), OS: runtime.GOOS, Arch: runtime.GOARCH, CPUs: runtime.NumCPU(), GOMAXPROCS: runtime.GOMAXPROCS(0), Commit: commit, Modified: modified, CPUModel: "unknown", Filesystem: "unknown", Started: time.Now().UTC().Format(time.RFC3339)}, Notes: []string{
+	report = Report{SchemaVersion: 2, Status: "complete", Config: c, SyncScope: "file-before-close-and-rename; directory not synced", Environment: Environment{GoVersion: runtime.Version(), OS: runtime.GOOS, Arch: runtime.GOARCH, CPUs: runtime.NumCPU(), GOMAXPROCS: runtime.GOMAXPROCS(0), Commit: commit, Modified: modified, CPUModel: "unknown", Filesystem: "unknown", Started: time.Now().UTC().Format(time.RFC3339)}, Notes: []string{
 		"generate/pipeline 使用固定列舉範圍，不代表隨機產生速度。",
 		"單檔與分片使用不同輸出語意，不共用 speedup 基準；ZIP 單檔壓縮仍為單一 writer。",
 		"I/O 可能命中 OS 快取；sync=end 只同步檔案，不是硬體持久性保證。",
 		"短於 1 ms 的任一樣本不計算 speedup，請增加 records；配置量不是最高記憶體。",
 	}}
+	if c.MinDuration > 0 {
+		report.Notes = append(report.Notes, "min_duration 為每組每輪的最短工作時間，反覆處理固定資料；處理量可能不同，以吞吐量比較，不保證 CPU 使用率 100%。")
+	}
 	cases := c.Cases()
 	needsIO := false
 	for _, cs := range cases {
@@ -80,7 +83,7 @@ func Run(ctx context.Context, c Config, progress io.Writer) (report Report, err 
 		}
 	}
 	if progress != nil {
-		if _, err = fmt.Fprintf(progress, "測試計畫：mode=%s records=%d workers=%v repeat=%d warmup=%d fixture_raw_bytes=%d dir=%s\n", c.Mode, c.Records, c.Workers, c.Repeat, c.Warmup, c.Records*11, report.WorkDir); err != nil {
+		if _, err = fmt.Fprintf(progress, "測試計畫：mode=%s records=%d workers=%v repeat=%d warmup=%d min_duration=%s baseline=%t fixture_raw_bytes=%d dir=%s\n", c.Mode, c.Records, c.Workers, c.Repeat, c.Warmup, c.MinDuration, c.Baseline, c.Records*11, report.WorkDir); err != nil {
 			return report, err
 		}
 	}
@@ -95,6 +98,12 @@ func Run(ctx context.Context, c Config, progress io.Writer) (report Report, err 
 			unit = "queries/s"
 		}
 		report.Results[i] = Result{Case: cs, Unit: unit}
+	}
+	durationPlans := make([][]durationWork, len(cases))
+	if c.MinDuration > 0 {
+		for i, cs := range cases {
+			durationPlans[i] = durationPlan(c, cs)
+		}
 	}
 	sequence := 0
 	for round := -c.Warmup; round < c.Repeat; round++ {
@@ -133,7 +142,10 @@ func Run(ctx context.Context, c Config, progress io.Writer) (report Report, err 
 			runtime.ReadMemStats(&before)
 			started := time.Now()
 			var counts Counts
-			if cs.Format == "" {
+			var passes []uint64
+			if c.MinDuration > 0 {
+				counts, passes, err = computeDuration(ctx, c, cs, f, durationPlans[i])
+			} else if cs.Format == "" {
 				counts, err = compute(ctx, c, cs, f)
 			} else {
 				counts, err = ioWork(ctx, c, cs, f, files)
@@ -143,10 +155,18 @@ func Run(ctx context.Context, c Config, progress io.Writer) (report Report, err 
 			if err != nil {
 				return report, fmt.Errorf("%s workers=%d：%w", cs.Mode, cs.RequestedWorkers, err)
 			}
-			if err = checkCounts(c, cs, counts, f); err != nil {
+			if c.MinDuration > 0 {
+				err = checkDuration(durationPlans[i], passes, counts)
+				if err == nil && elapsed < c.MinDuration.Seconds() {
+					err = fmt.Errorf("量測時間短於 min_duration")
+				}
+			} else {
+				err = checkCounts(c, cs, counts, f)
+			}
+			if err != nil {
 				return report, err
 			}
-			sample := Sample{Round: round + 1, Sequence: sequence, Seconds: elapsed, Rate: float64(c.Records) / elapsed, AllocatedBytes: after.TotalAlloc - before.TotalAlloc, Allocations: after.Mallocs - before.Mallocs, Counts: counts}
+			sample := Sample{Round: round + 1, Sequence: sequence, Seconds: elapsed, Rate: float64(counts.Processed) / elapsed, AllocatedBytes: after.TotalAlloc - before.TotalAlloc, Allocations: after.Mallocs - before.Mallocs, Counts: counts, WorkerPasses: passes}
 			sequence++
 			if cs.Format != "" {
 				sample.OutputBytes, sample.Checksum, err = verifyFiles(ctx, files, f)

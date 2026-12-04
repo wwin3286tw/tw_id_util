@@ -71,3 +71,27 @@ func TestBenchmarkReportAtomicity(t *testing.T) {
 		t.Fatal("kept files leaked on report failure", entries, err)
 	}
 }
+
+func TestBenchmarkDurationCLI(t *testing.T) {
+	var out, stderr bytes.Buffer
+	args := []string{"benchmark", "--mode", "count", "--workers", "2", "--baseline=false", "--records", "2003", "--min_duration", "15ms", "--repeat", "1", "--warmup", "0", "--report", "json"}
+	if err := Run(args, &out, &stderr); err != nil {
+		t.Fatal(err)
+	}
+	var r bench.Report
+	if err := json.Unmarshal(out.Bytes(), &r); err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Results) != 1 || r.Config.Baseline || r.Measurement != "minimum-duration" || r.Results[0].Samples[0].Seconds < 0.015 {
+		t.Fatal(out.String())
+	}
+	for _, args := range [][]string{
+		{"--mode", "disk", "--min_duration", "1s"}, {"--mode", "all", "--min_duration", "1s"}, {"--min_duration", "-1s"}, {"--min_duration", "11m"}, {"--min_duration", "bad"},
+	} {
+		out.Reset()
+		stderr.Reset()
+		if err := Run(append([]string{"benchmark"}, args...), &out, &stderr); err == nil || out.Len() != 0 {
+			t.Fatal(args, err)
+		}
+	}
+}

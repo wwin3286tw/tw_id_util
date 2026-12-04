@@ -7,27 +7,30 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 )
 
 const batchSize = 1000
 
 type Config struct {
-	Mode       string `json:"mode"`
-	Records    int    `json:"records"`
-	Workers    []int  `json:"workers"`
-	Repeat     int    `json:"repeat"`
-	Warmup     int    `json:"warmup"`
-	Format     string `json:"format"`
-	Layout     string `json:"layout"`
-	Sync       string `json:"sync"`
-	Dir        string `json:"dir,omitempty"`
-	VerifyCase string `json:"verify_case"`
-	KeepFiles  bool   `json:"keep_files"`
-	Output     string `json:"-"`
+	MinDuration time.Duration `json:"min_duration_ns"`
+	Baseline    bool          `json:"baseline"`
+	Mode        string        `json:"mode"`
+	Records     int           `json:"records"`
+	Workers     []int         `json:"workers"`
+	Repeat      int           `json:"repeat"`
+	Warmup      int           `json:"warmup"`
+	Format      string        `json:"format"`
+	Layout      string        `json:"layout"`
+	Sync        string        `json:"sync"`
+	Dir         string        `json:"dir,omitempty"`
+	VerifyCase  string        `json:"verify_case"`
+	KeepFiles   bool          `json:"keep_files"`
+	Output      string        `json:"-"`
 }
 
 func DefaultConfig() Config {
-	return Config{Mode: "quick", Records: 100000, Workers: []int{1}, Repeat: 3, Warmup: 1, Format: "txt", Layout: "single", Sync: "off", VerifyCase: "mixed"}
+	return Config{Baseline: true, Mode: "quick", Records: 100000, Workers: []int{1}, Repeat: 3, Warmup: 1, Format: "txt", Layout: "single", Sync: "off", VerifyCase: "mixed"}
 }
 func oneOf(s string, values ...string) bool {
 	for _, v := range values {
@@ -59,6 +62,12 @@ func (c *Config) Validate() error {
 	if !oneOf(c.Mode, "quick", "generate", "verify", "count", "mask", "disk", "read", "pipeline", "all") {
 		return fmt.Errorf("未知的 benchmark mode")
 	}
+	if c.MinDuration < 0 || c.MinDuration > 10*time.Minute {
+		return fmt.Errorf("min_duration 須介於 0–10m")
+	}
+	if c.MinDuration > 0 && !oneOf(c.Mode, "quick", "generate", "verify", "count", "mask") {
+		return fmt.Errorf("min_duration 目前僅支援 CPU 模式：quick/generate/verify/count/mask")
+	}
 	if c.Records < 1 || c.Records > 1000000 {
 		return fmt.Errorf("records 須介於 1–1000000")
 	}
@@ -71,7 +80,10 @@ func (c *Config) Validate() error {
 	if len(c.Workers) == 0 {
 		return fmt.Errorf("workers 不可為空")
 	}
-	seen := map[int]bool{1: true}
+	seen := map[int]bool{}
+	if c.Baseline {
+		seen[1] = true
+	}
 	for _, n := range c.Workers {
 		if n < 1 || n > 256 || n > c.Records {
 			return fmt.Errorf("workers 須為 1–256 且不可超過 records")
@@ -116,8 +128,12 @@ func (c Config) Cases() []Case {
 				formats = []string{"txt", "zip"}
 			}
 		}
+		workers := c.Workers
+		if oneOf(mode, "disk", "read") && c.Layout == "single" {
+			workers = []int{1}
+		}
 		for _, format := range formats {
-			for _, w := range c.Workers {
+			for _, w := range workers {
 				cs := Case{Mode: mode, RequestedWorkers: w, EffectiveWorkers: min(w, (c.Records+batchSize-1)/batchSize)}
 				switch mode {
 				case "generate", "pipeline":

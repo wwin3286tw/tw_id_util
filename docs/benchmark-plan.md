@@ -210,3 +210,12 @@ Make bench 跑純計算、bench-io 跑 I/O，.bench/ 存本機產物並加入 gi
 - 測試全部使用小規模 fixture，go test -race ./... 及 go vet ./... 通過。
 - CI 執行各 CPU 模式、少量 records 的單檔／分片 I/O、兩種 worker 數及 JSON 解析，不以速度數字設通過門檻；microbenchmark 用 -benchtime=1x 驗證可執行。
 - 正式比較在固定環境跑至少五次，保留原始每輪資料與設定。測到多 worker 變慢也是有效結果，不以「一定加速」為驗收標準。
+
+## 時間式 CPU 測量擴充（已實作）
+
+- --min_duration：0–10m，每個案例每次暖身／正式量測的 CPU 工作下限。0 沿用固定筆數；非零只支援 CPU 模式。
+- 同輪 workers 只建立一次，ready barrier 後共用截止時間；每個 worker 重複其完整分區，無每圈全員屏障。
+- --baseline 預設 true；false 不自動加入 1，明確列出的 1 仍可作參考。單檔 I/O 的固定一個 worker 另行處理。
+- records 在時間模式為循環資料集大小，記錄實際 processed 與各 worker_passes，在計時外核對計數；採檢查式加總，溢位不發布報告。
+- 時間模式依各輪實際吞吐量的中位數計算加速比，不以接近相等的執行時間相除。JSON schema_version=2，measurement 明確區分模式。
+- Ctrl+C 與 context 取消仍有效；提供持續工作不代表保證 CPU 100%。新增跨模式、最低時間、取消、無基準、變動工作量及溢位測試。
